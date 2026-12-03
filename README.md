@@ -31,15 +31,24 @@ python3 make_preview.py   # régénère preview.html
 
 Aucun paquet à installer. Python 3.9+ suffit.
 
-## Mettre en ligne sur IONOS
+## Mise en ligne — GitHub Pages
 
-1. Dans le panneau IONOS, rattacher `seinely.com` à un hébergement web (Webspace / Hébergement IONOS) et activer le certificat SSL gratuit.
-2. Téléverser **le contenu de `dist/`** à la racine du dossier web (`/` ou `/public`), pas le dossier `dist` lui-même.
-3. Vérifier que `index.html` est bien à la racine, et que `en/index.html` existe.
-4. Créer la redirection `www` → apex (ou l'inverse), au choix, mais une seule.
-5. Tester : `/`, `/produits.html`, `/studio.html`, `/contact.html`, `/mentions-legales.html`, `/confidentialite.html`, `/en/`.
+En ligne sur **https://seinely.com** (dépôt `github.com/pierreospro/seinely-site`).
 
-État constaté le 3 décembre 2026 : `seinely.com` et `seinely.fr` résolvent vers l'adresse de parking IONOS (`2001:8d8:100f:f000::200`) et **aucun certificat TLS valide n'est encore servi** (`https://seinely.com` échoue). `seinely.online` ne résout pas encore. Rien n'est en ligne : le site doit donc être rattaché à un hébergement avant publication.
+| Élément | Valeur |
+|---|---|
+| Branche `main` | le site publié — c'est ce que GitHub Pages sert |
+| Branche `source` | ce générateur (`build.py`, `content_*.py`, `src/`) |
+| DNS | géré chez IONOS, MX/SPF/DMARC/autodiscover inchangés |
+| Apex | 4 × A → `185.199.108.153`, `.109.153`, `.110.153`, `.111.153` |
+| `www` | CNAME → `pierreospro.github.io` (301 vers l'apex) |
+| IPv6 | **aucun AAAA** — GitHub Pages ne sert pas IPv6 |
+
+Mise à jour : `./deploy.sh` (régénère `dist/`, pousse sur `main`, Pages reconstruit en ~1 min).
+
+Ne jamais éditer `main` à la main : la prochaine publication l'écrase. `dist/` est jetable — on modifie `content_*.py` / `src/` puis on reconstruit.
+
+Ancienne piste IONOS (obsolète) : un hébergement mutualisé IONOS aurait aussi fonctionné, mais aucun espace web n'était rattaché au compte — le site est donc hébergé gratuitement sur GitHub Pages.
 
 ## À compléter avant publication
 
