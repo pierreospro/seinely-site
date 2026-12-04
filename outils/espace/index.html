@@ -285,7 +285,8 @@ function open(id) {
 
   if (p.type === 'db') {
     $('#mainInner').innerHTML = `${crumbs}
-      <input class="title-input" id="pTitle" value="${S.esc(p.title)}" aria-label="Titre">
+      <h1 class="sr" data-pagehead>${S.esc(p.title)}</h1>
+      <input class="title-input" id="pTitle" value="${S.esc(p.title)}" aria-label="Titre de la base">
       <div class="meta-line"><span>${p.rows.length} ligne${p.rows.length > 1 ? 's' : ''}</span><span>modifiée ${S.date(p.updated.slice(0, 10))}</span></div>
       <div class="editor-bar">
         <button class="chip" id="dbAddRow">+ Ligne</button>
@@ -297,7 +298,8 @@ function open(id) {
     bindDb(p);
   } else {
     $('#mainInner').innerHTML = `${crumbs}
-      <input class="title-input" id="pTitle" value="${S.esc(p.title)}" placeholder="Titre de la page" aria-label="Titre">
+      <h1 class="sr" data-pagehead>${S.esc(p.title)}</h1>
+      <input class="title-input" id="pTitle" value="${S.esc(p.title)}" placeholder="Titre de la page" aria-label="Titre de la page">
       <div class="meta-line">
         <span>${(p.body || '').trim() ? Math.max(1, Math.round((p.body || '').split(/\s+/).length / 200)) + ' min de lecture' : 'page vide'}</span>
         <span>${(p.body || '').length} caractères</span>
@@ -348,7 +350,11 @@ function renderEditor(p) {
 }
 
 function bindNote(p) {
-  $('#pTitle').addEventListener('input', e => { p.title = e.target.value; p.updated = new Date().toISOString(); save(); renderTree(); });
+  $('#pTitle').addEventListener('input', e => {
+    p.title = e.target.value; p.updated = new Date().toISOString();
+    const h = document.querySelector('[data-pagehead]'); if (h) h.textContent = p.title;
+    save(); renderTree();
+  });
   $('#modeWrite').onclick = () => { view.mode = 'write'; open(p.id); };
   $('#modeRead').onclick = () => { view.mode = 'read'; open(p.id); };
   $('#modeSplit').onclick = () => { view.mode = 'split'; open(p.id); };
@@ -368,8 +374,8 @@ function dbTable(p) {
   const cols = p.cols || [];
   return `<table class="db">
     <thead><tr><th class="rownum"></th>${cols.map(c => `<th>${S.esc(c.name)}
-      <span class="coltools"><button class="iconbtn" data-colren="${c.id}" title="Renommer" style="width:20px;height:20px;font-size:.6rem">✎</button>
-      <button class="iconbtn" data-coldel="${c.id}" title="Supprimer" style="width:20px;height:20px;font-size:.6rem">✕</button></span></th>`).join('')}<th class="rownum"></th></tr></thead>
+      <span class="coltools"><button class="iconbtn" data-colren="${c.id}" title="Renommer" aria-label="Renommer la colonne ${S.esc(c.name)}" style="width:20px;height:20px;font-size:.6rem">✎</button>
+      <button class="iconbtn" data-coldel="${c.id}" title="Supprimer" aria-label="Supprimer la colonne ${S.esc(c.name)}" style="width:20px;height:20px;font-size:.6rem">✕</button></span></th>`).join('')}<th class="rownum"></th></tr></thead>
     <tbody>
       ${p.rows.map((r, i) => `<tr>
         <td class="rownum">${i + 1}</td>
@@ -381,7 +387,11 @@ function dbTable(p) {
 }
 
 function bindDb(p) {
-  $('#pTitle').addEventListener('input', e => { p.title = e.target.value; p.updated = new Date().toISOString(); save(); renderTree(); });
+  $('#pTitle').addEventListener('input', e => {
+    p.title = e.target.value; p.updated = new Date().toISOString();
+    const h = document.querySelector('[data-pagehead]'); if (h) h.textContent = p.title;
+    save(); renderTree();
+  });
   $('#dbAddRow').onclick = () => { p.rows.push({ id: S.uid(), cells: {} }); p.updated = new Date().toISOString(); save(); open(p.id); };
   $('#dbAddCol').onclick = () => {
     const dlg = $('#dlgCol'); $('#colName').value = ''; $('#colType').value = 'text';
