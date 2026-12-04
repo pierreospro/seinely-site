@@ -570,7 +570,11 @@
   });
 
   $('#model').addEventListener('change', e => { prefs.model = e.target.value; savePrefs(); });
-  $('#btnReloadModels').onclick = () => { loadModels(); S.toast('Liste des modèles rechargée'); };
+  $('#btnReloadModels').onclick = () => {
+    if (!apiKey) { openKey(); return; }
+    loadModels();
+    S.toast('Liste des modèles rechargée');
+  };
   $('#n').addEventListener('change', e => { prefs.n = Number(e.target.value); savePrefs(); });
 
   document.querySelectorAll('.sizes button').forEach(b => {
