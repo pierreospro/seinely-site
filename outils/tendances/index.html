@@ -58,6 +58,8 @@ td.num{text-align:right;font-family:var(--mono);font-size:.76rem;white-space:now
 
 .idea{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .idea:last-child{border-bottom:0}
+.edit-idea{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:24px}
+.edit-idea:hover{color:var(--pine);text-decoration:underline;text-underline-offset:3px}
 .idea .t{font-size:.82rem;line-height:1.35}
 .idea .src{font-size:.66rem;color:var(--muted);margin-top:3px}
 .idea select{font-size:.7rem;padding:4px 6px;height:auto}
@@ -91,11 +93,12 @@ textarea.cols{width:100%;min-height:110px;font-family:var(--mono);font-size:.74r
     <div class="toolbar">
       <button class="btn ghost" id="btnImport">Importer un CSV</button>
       <button class="btn ghost" id="btnDemo">Exemple</button>
+      <button class="btn ghost" id="btnExportContent" type="button">Exporter les contenus (CSV)</button>
       <button class="btn" id="btnExport">Exporter les idées</button>
     </div>
   </div>
 
-  <section class="kpis" id="kpis" hidden>
+  <section class="kpis" id="kpis" aria-live="polite" aria-atomic="true" hidden>
     <div class="kpi"><div class="k">Contenus suivis</div><div class="v" id="kCount">0</div><div class="s" id="kCountSub">—</div></div>
     <div class="kpi"><div class="k">Vues cumulées</div><div class="v" id="kViews">0</div><div class="s" id="kViewsSub">—</div></div>
     <div class="kpi"><div class="k">Vélocité médiane</div><div class="v" id="kVel">0</div><div class="s">vues / jour</div></div>
@@ -125,6 +128,7 @@ textarea.cols{width:100%;min-height:110px;font-family:var(--mono);font-size:.74r
             <option value="0">Tout</option>
           </select>
           <input type="search" id="fQ" placeholder="Chercher…" aria-label="Chercher un contenu" style="max-width:170px">
+          <button class="btn ghost sm" id="btnAddContent" type="button">＋ Contenu</button>
         </div>
         <div id="tableWrap"></div>
       </div>
@@ -135,6 +139,7 @@ textarea.cols{width:100%;min-height:110px;font-family:var(--mono);font-size:.74r
           <span class="pill" id="ideaCount">0</span>
           <span class="grow"></span>
           <span class="hint">clique un statut pour le changer</span>
+          <button class="btn ghost sm" id="btnNewIdea" type="button">＋ Idée</button>
         </div>
         <div id="ideas"></div>
       </div>
@@ -169,6 +174,50 @@ textarea.cols{width:100%;min-height:110px;font-family:var(--mono);font-size:.74r
     </aside>
   </div>
 </main>
+
+<dialog id="dlgContent" aria-labelledby="dcTitle">
+  <form method="dialog" id="dcForm">
+    <div class="dlg-hd"><h2 id="dcTitle">Ajouter un contenu</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-bd">
+      <div class="field"><label for="dcTitleIn">Titre</label><input id="dcTitleIn" type="text" required placeholder="Tester 5 apps de notes"></div>
+      <div class="grid2">
+        <div class="field"><label for="dcPlat">Plateforme</label>
+          <select id="dcPlat"><option>TikTok</option><option>Instagram</option><option>YouTube</option><option>LinkedIn</option><option>X</option><option>Autre</option></select>
+        </div>
+        <div class="field"><label for="dcDate">Publié le</label><input id="dcDate" type="date"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="dcViews">Vues</label><input id="dcViews" type="number" min="0" inputmode="numeric"></div>
+        <div class="field"><label for="dcLikes">Likes</label><input id="dcLikes" type="number" min="0" inputmode="numeric"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="dcComments">Commentaires</label><input id="dcComments" type="number" min="0" inputmode="numeric"></div>
+        <div class="field"><label for="dcShares">Partages</label><input id="dcShares" type="number" min="0" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="dlg-ft">
+      <button class="btn ghost" value="cancel">Annuler</button>
+      <button class="btn" type="submit" id="dcSave">Ajouter</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgIdea" aria-labelledby="diTitle">
+  <form method="dialog" id="diForm">
+    <div class="dlg-hd"><h2 id="diTitle">Nouvelle idée</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-bd">
+      <div class="field"><label for="diText">L'idée</label><textarea id="diText" rows="3" required placeholder="Le format « avant / après » appliqué aux outils de budget"></textarea></div>
+      <div class="grid2">
+        <div class="field"><label for="diAngle">Angle (facultatif)</label><input id="diAngle" type="text" placeholder="Tuto, réaction, comparatif…"></div>
+        <div class="field"><label for="diStatus">Statut</label><select id="diStatus"></select></div>
+      </div>
+    </div>
+    <div class="dlg-ft">
+      <button class="btn ghost" value="cancel">Annuler</button>
+      <button class="btn" type="submit" id="diSave">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
 
 <input type="file" id="file" accept=".csv,text/csv,text/plain" tabindex="-1" aria-label="Fichier CSV de statistiques" class="sr">
 <input type="file" id="jsonFile" accept=".json" tabindex="-1" aria-label="Sauvegarde JSON" class="sr">
@@ -433,7 +482,7 @@ function renderIdeas() {
   box.innerHTML = state.ideas.map(i => `
     <div class="idea">
       <div>
-        <div class="t">${S.esc(i.title)}</div>
+        <div class="t"><button type="button" class="edit-idea" data-edit-idea="${i.id}" aria-label="Modifier l'idée : ${S.esc(i.title)}">${S.esc(i.title)}</button></div>
         <div class="src">${i.itemId ? 'depuis un contenu analysé' : 'idée libre'}${i.angle ? ' · ' + S.esc(i.angle) : ''}</div>
       </div>
       <div class="st-row">
@@ -447,6 +496,9 @@ function renderIdeas() {
       if (!i) return;
       i.status = b.dataset.st; save(); renderIdeas();
     };
+  });
+  box.querySelectorAll('[data-edit-idea]').forEach(b => {
+    b.onclick = () => openIdea(b.dataset.editIdea);
   });
   box.querySelectorAll('[data-del-idea]').forEach(b => {
     b.onclick = () => { state.ideas = state.ideas.filter(x => x.id !== b.dataset.delIdea); save(); renderIdeas(); };
@@ -541,6 +593,78 @@ $('#jsonFile').addEventListener('change', e => {
   };
   r.readAsText(f); e.target.value = '';
 });
+/* ---------- saisie manuelle ---------- */
+let editingIdea = null;
+
+function openContent() {
+  $('#dcTitleIn').value = '';
+  $('#dcDate').value = S.today();
+  $('#dcViews').value = ''; $('#dcLikes').value = '';
+  $('#dcComments').value = ''; $('#dcShares').value = '';
+  $('#dlgContent').showModal();
+  setTimeout(() => $('#dcTitleIn').focus(), 30);
+}
+
+$('#btnAddContent').onclick = openContent;
+
+$('#dcForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('#dcTitleIn').value.trim();
+  const views = Number($('#dcViews').value) || 0;
+  if (!title || !views) { S.toast('Titre et vues sont nécessaires'); return; }
+  state.items.push({
+    id: S.uid(),
+    title,
+    platform: $('#dcPlat').value || 'Autre',
+    views,
+    likes: Number($('#dcLikes').value) || 0,
+    comments: Number($('#dcComments').value) || 0,
+    shares: Number($('#dcShares').value) || 0,
+    saves: 0,
+    date: $('#dcDate').value || S.today(),
+    addedAt: new Date().toISOString()
+  });
+  save(); render(); $('#dlgContent').close();
+  S.toast('Contenu ajouté');
+});
+
+function openIdea(id) {
+  editingIdea = id ? state.ideas.find(x => x.id === id) : null;
+  const i = editingIdea || { title: '', angle: '', status: 'repere' };
+  $('#diTitle').textContent = editingIdea ? 'Modifier l’idée' : 'Nouvelle idée';
+  $('#diText').value = i.title || '';
+  $('#diAngle').value = i.angle || '';
+  $('#diStatus').innerHTML = STATUS.map(s => `<option value="${s.k}">${s.l}</option>`).join('');
+  $('#diStatus').value = i.status || 'repere';
+  $('#dlgIdea').showModal();
+  setTimeout(() => $('#diText').focus(), 30);
+}
+
+$('#btnNewIdea').onclick = () => openIdea(null);
+
+$('#diForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('#diText').value.trim();
+  if (!title) return;
+  const data = { title, angle: $('#diAngle').value.trim(), status: $('#diStatus').value };
+  if (editingIdea) Object.assign(editingIdea, data);
+  else state.ideas.unshift(Object.assign({ id: S.uid(), itemId: '', created: S.today() }, data));
+  save(); renderIdeas(); $('#dlgIdea').close();
+  S.toast(editingIdea ? 'Idée mise à jour' : 'Idée ajoutée');
+});
+
+$('#btnExportContent').onclick = () => {
+  if (!state.items.length) { S.toast('Aucun contenu à exporter'); return; }
+  const head = ['titre', 'plateforme', 'date', 'vues', 'likes', 'commentaires', 'partages', 'vues_par_jour', 'engagement_pct'];
+  const rows = state.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const lines = rows.map(it => [it.title, it.platform, it.date, it.views,
+    it.likes || 0, it.comments || 0, it.shares || 0,
+    Math.round(velocity(it) * 10) / 10, (engagement(it) * 100).toFixed(1)]
+    .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+  S.download(`seinely-contenus-${S.today()}.csv`, '\ufeff' + head.join(',') + '\n' + lines.join('\n'));
+  S.toast('CSV des contenus exporté');
+};
+
 $('#btnExport').onclick = () => {
   if (!state.ideas.length) { S.toast('Aucune idée à exporter'); return; }
   const md = ['# Idées de contenu — Seinely', '', 'Généré le ' + S.date(S.today()), ''];

@@ -54,6 +54,22 @@
       };
     },
 
+    /* annonce discrète : écrite dans une région aria-live, jamais affichée */
+    announce(msg) {
+      let n = document.getElementById('srLive');
+      if (!n) {
+        n = document.createElement('div');
+        n.id = 'srLive';
+        n.className = 'sr';
+        n.setAttribute('role', 'status');
+        n.setAttribute('aria-live', 'polite');
+        n.setAttribute('aria-atomic', 'true');
+        document.body.appendChild(n);
+      }
+      n.textContent = '';
+      setTimeout(() => { n.textContent = String(msg); }, 40);
+    },
+
     toast(msg, ms) {
       let t = document.getElementById('toast');
       if (!t) {
@@ -64,6 +80,7 @@
       }
       t.textContent = msg;
       t.classList.add('on');
+      if (S.announce) S.announce(msg);
       clearTimeout(t._h);
       t._h = setTimeout(() => t.classList.remove('on'), ms || 2400);
     },
@@ -140,6 +157,22 @@
       return nf0.format(v);
     }
   };
+
+  /* Restitution du focus : <dialog>.showModal() déplace le focus dans la boîte,
+     mais un déclencheur ouvert par script (ou un Échap) le laisse parfois sur <body>.
+     On mémorise l'élément actif avant l'ouverture et on le refocalise à la fermeture. */
+  if (typeof HTMLDialogElement !== 'undefined') {
+    const showModal = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+      this.__prevFocus = document.activeElement;
+      this.addEventListener('close', () => {
+        const p = this.__prevFocus;
+        this.__prevFocus = null;
+        if (p && p.isConnected && typeof p.focus === 'function') p.focus();
+      }, { once: true });
+      return showModal.call(this);
+    };
+  }
 
   window.S = S;
 })();

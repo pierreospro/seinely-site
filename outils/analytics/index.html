@@ -27,6 +27,13 @@
 .kpi .d.down{color:var(--clay)}
 .kpi .d.flat{color:var(--muted)}
 .kpi svg{position:absolute;right:0;bottom:0;width:96px;height:38px;opacity:.5}
+.gwrap{margin-top:8px;position:relative;z-index:1}
+.gbar{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--pine)}
+.gtxt{font-family:var(--mono);font-size:.62rem;color:var(--muted);margin-top:4px;letter-spacing:.02em}
+.goals-table{margin-bottom:22px}
+.goals-table input{max-width:130px}
+.num-in{font-family:var(--mono);font-size:.82rem;text-align:right}
 
 .chart-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .chart-hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -84,7 +91,7 @@ pre.sample{background:var(--paper);border:1px solid var(--line);border-radius:va
 
   <!-- DASHBOARD -->
   <section id="viewDash">
-    <div class="kpis" id="kpis"></div>
+    <div class="kpis" id="kpis" aria-live="polite" aria-atomic="true"></div>
     <div class="chart-card">
       <div class="chart-hd">
         <h2>Évolution</h2>
@@ -105,6 +112,16 @@ pre.sample{background:var(--paper);border:1px solid var(--line);border-radius:va
 
   <!-- DONNÉES -->
   <section id="viewData" hidden>
+    <div class="list-wrap goals-table" id="goalsWrap" hidden>
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Métrique</th><th scope="col">Unité</th>
+          <th scope="col" class="num">Objectif sur la période</th>
+        </tr></thead>
+        <tbody id="goalsBody"></tbody>
+      </table>
+    </div>
+
     <div class="list-wrap">
       <table class="table">
         <thead><tr><th scope="col">Date</th><th scope="col">Métrique</th><th scope="col" class="num">Valeur</th><th scope="col"></th></tr></thead>
@@ -112,7 +129,8 @@ pre.sample{background:var(--paper);border:1px solid var(--line);border-radius:va
       </table>
     </div>
     <div class="toolbar" style="margin-top:14px">
-      <button class="btn plain" id="btnExportCSV">Exporter en CSV</button>
+      <button class="btn plain" id="btnExportRecap">Exporter le récapitulatif</button>
+      <button class="btn plain" id="btnExportCSV">Exporter les points (CSV)</button>
       <button class="btn plain" id="btnExportJSON">Exporter en JSON</button>
       <button class="btn plain" id="btnWipe">Tout effacer</button>
     </div>
@@ -156,6 +174,7 @@ const db = S.store('seinely.analytics');
 const state = db.get() || { v: 1, metrics: [], points: [] };
 if (!state.metrics) state.metrics = [];
 if (!state.points) state.points = [];
+if (!state.goals) state.goals = {};
 const save = () => db.set(state);
 
 const PALETTE = ['#1B4A3B', '#9C4A28', '#5B5649', '#2F6353', '#8A8B7F', '#B4A88F'];
@@ -247,10 +266,17 @@ function renderKpis() {
     const cls = k.delta == null ? 'flat' : k.delta > 0.5 ? 'up' : k.delta < -0.5 ? 'down' : 'flat';
     const arrow = k.delta == null ? '—' : (k.delta > 0 ? '↑' : k.delta < 0 ? '↓' : '→');
     const dtxt = k.delta == null ? 'pas de période précédente' : `${arrow} ${Math.abs(k.delta).toFixed(0)} % vs période précédente`;
+    const goal = Number(state.goals[m.id] || 0);
+    const pct = goal > 0 ? Math.round((k.curSum / goal) * 100) : null;
+    const goalHtml = goal > 0
+      ? `<div class="gwrap"><div class="gbar" role="img" aria-label="${pct} % de l'objectif de ${S.compact(goal)}"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></div>
+         <div class="gtxt">${pct >= 100 ? 'objectif atteint · ' + pct + ' %' : pct + ' %'} de ${S.compact(goal)}${m.unit === '€' ? ' €' : ''}</div></div>`
+      : '';
     return `<div class="kpi">
       <div class="name">${S.esc(m.name)}</div>
       <div class="v">${S.compact(k.last)}${m.unit === '€' ? ' €' : ''}</div>
       <div class="d ${cls}">${dtxt}</div>
+      ${goalHtml}
       ${sparkline(k.pts, m.color || PALETTE[0])}
     </div>`;
   }).join('');
@@ -336,8 +362,21 @@ function renderData() {
   }).join('') || '<tr><td colspan="4" class="muted">Aucune donnée.</td></tr>';
 }
 
+function renderGoals() {
+  const body = $('#goalsBody');
+  if (!body) return;
+  $('#goalsWrap').hidden = !state.metrics.length;
+  body.innerHTML = state.metrics.map(m => `<tr>
+    <td>${S.esc(m.name)}</td>
+    <td class="muted">${S.esc(m.unit || 'nombre')}</td>
+    <td class="num"><input class="num-in" type="number" min="0" step="1" data-goal="${m.id}"
+      value="${state.goals[m.id] != null ? state.goals[m.id] : ''}"
+      aria-label="Objectif pour ${S.esc(m.name)} sur la période"></td>
+  </tr>`).join('');
+}
+
 function renderAll() {
-  renderKpis(); renderLegend(); renderChart(); renderData();
+  renderKpis(); renderLegend(); renderChart(); renderData(); renderGoals();
 }
 
 function show(view) {
@@ -396,6 +435,34 @@ $('#btnParsePaste').onclick = () => {
   importCSVText(txt, 'collé'); show('Dash');
 };
 $('#btnDemo').onclick = $('#btnDemo2').onclick = demo;
+$('#goalsBody').addEventListener('change', e => {
+  const inp = e.target.closest('[data-goal]');
+  if (!inp) return;
+  const v = Number(inp.value);
+  if (v > 0) state.goals[inp.dataset.goal] = v;
+  else delete state.goals[inp.dataset.goal];
+  save();
+  renderKpis();
+  S.announce(v > 0 ? 'Objectif enregistré' : 'Objectif retiré');
+});
+
+$('#btnExportRecap').onclick = () => {
+  const head = ['metrique', 'unite', 'derniere_valeur', 'total_periode', 'moyenne', 'objectif', 'atteinte_pct', 'variation_pct'];
+  const lines = state.metrics.map(m => {
+    const k = kpiFor(m);
+    if (!k) return null;
+    const goal = Number(state.goals[m.id] || 0);
+    const avg = k.pts.length ? Math.round((k.curSum / k.pts.length) * 100) / 100 : 0;
+    return [m.name, m.unit || 'nombre', k.last, k.curSum, avg,
+      goal || '', goal ? Math.round((k.curSum / goal) * 100) : '',
+      k.delta == null ? '' : Math.round(k.delta)]
+      .map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+  }).filter(Boolean);
+  if (!lines.length) { S.toast('Rien à exporter'); return; }
+  S.download(`seinely-analytics-recap-${S.today()}.csv`, '\ufeff' + head.join(',') + '\n' + lines.join('\n'));
+  S.toast('Récapitulatif exporté');
+};
+
 $('#btnExportCSV').onclick = () => {
   const rows = ['date,metrique,valeur'].concat(state.points.map(p => {
     const m = state.metrics.find(x => x.id === p.m);

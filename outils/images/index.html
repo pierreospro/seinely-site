@@ -82,6 +82,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel-hd h2{margin:0;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--ink-soft)}
 .panel-hd .reset{background:none;border:0;padding:0;min-height:24px;color:var(--muted);font-family:var(--mono);font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;cursor:pointer;border-bottom:1px solid transparent}
 .panel-hd .reset:hover{color:var(--clay);border-bottom-color:var(--clay)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.presets button{
+  font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.62rem;letter-spacing:.04em;
+  text-transform:uppercase;padding:5px 9px;min-height:24px;cursor:pointer;
+  border:1px solid var(--line-strong);background:var(--card);color:var(--ink-soft);border-radius:2px;
+}
+.presets button:hover{border-color:var(--pine);color:var(--pine)}
+.presets button[aria-pressed="true"]{background:var(--pine);border-color:var(--pine);color:#F6F3EA}
 .group{padding:16px 18px;border-bottom:1px solid var(--line)}
 .group:last-of-type{border-bottom:0}
 .group h3{margin:0 0 12px;font-family:var(--mono);font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;font-weight:400;color:var(--ink-soft)}
@@ -115,7 +123,7 @@ input[type=range]::-webkit-slider-thumb{
 input[type=range]::-moz-range-track{height:2px;background:var(--line-strong)}
 input[type=range]::-moz-range-thumb{width:13px;height:13px;border:2px solid var(--card);border-radius:50%;background:var(--pine)}
 
-.switch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;min-height:24px}
 .switch input{position:absolute;opacity:0;pointer-events:none}
 .switch .track{
   width:34px;height:18px;border-radius:9px;background:var(--line-strong);
@@ -245,13 +253,14 @@ footer{
   color:var(--muted);letter-spacing:.04em;
 }
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+input[type=range]{min-height:24px;cursor:pointer}
 </style>
 </head>
 <body>
 
 <header class="top">
   <a class="brand" href="https://seinely.com"><b>Seinely</b><span>Studio d'images</span></a>
-  <a class="toplink" href="/outils/" style="display:inline-flex;align-items:center;min-height:24px">Tous les outils</a>
+  <a class="toplink" href="/outils/" style="display:inline-flex;align-items:center;min-height:24px;margin-left:14px;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-decoration:none">Tous les outils</a>
   <div class="privacy"><i class="dot"></i>100 % local · aucun fichier envoyé</div>
 </header>
 
@@ -265,6 +274,13 @@ footer{
 
     <div class="group">
       <h3>Redimensionner</h3>
+      <div class="presets" role="group" aria-label="Formats courants">
+        <button type="button" data-preset="square:1080" aria-pressed="false">Carré 1080</button>
+        <button type="button" data-preset="fit:1080x1920" aria-pressed="false">Story 1080×1920</button>
+        <button type="button" data-preset="fit:1920x1080" aria-pressed="false">Full HD</button>
+        <button type="button" data-preset="fit:1200x630" aria-pressed="false">Partage 1200×630</button>
+        <button type="button" data-preset="width:800" aria-pressed="false">Largeur 800</button>
+      </div>
       <select id="mode" aria-label="Mode de redimensionnement">
         <option value="none">Ne pas redimensionner</option>
         <option value="fit" selected>Tenir dans une boîte</option>
@@ -342,7 +358,8 @@ footer{
 
     <div class="group">
       <h3>Nommage</h3>
-      <input type="text" id="suffix" placeholder="suffixe, ex. -web" aria-label="Suffixe du nom de fichier">
+      <input type="text" id="prefix" placeholder="préfixe, ex. 2026-" aria-label="Préfixe du nom de fichier">
+      <input type="text" id="suffix" placeholder="suffixe, ex. -web" aria-label="Suffixe du nom de fichier" style="margin-top:8px">
       <label class="switch" style="margin-top:12px">
         <input type="checkbox" id="keepDims">
         <span class="track"></span><span class="lbl">Ajouter les dimensions au nom</span>
@@ -391,8 +408,8 @@ footer{
 
 <footer>Seinely · outil local · aucune donnée transmise · <span id="fVersion">v1</span></footer>
 
-<input type="file" id="fileInput" multiple accept="image/*" tabindex="-1" aria-label="Sélectionner des images" class="sr">
-<input type="file" id="dirInput" webkitdirectory directory multiple tabindex="-1" aria-label="Sélectionner un dossier d’images" class="sr">
+<input type="file" id="fileInput" multiple accept="image/*" class="sr" tabindex="-1" aria-label="Choisir des images à traiter">
+<input type="file" id="dirInput" webkitdirectory directory multiple class="sr" tabindex="-1" aria-label="Choisir un dossier d'images à traiter">
 <div id="dragLayer" style="position:fixed;inset:0;background:rgba(27,74,59,.08);border:2px dashed var(--pine);display:none;z-index:60;pointer-events:none"></div>
 
 <script>/*!
@@ -440,7 +457,8 @@ const el = {
   wmOn: $('#wmOn'), wmBody: $('#wmBody'), wmText: $('#wmText'), wmPos: $('#wmPos'),
   wmSize: $('#wmSize'), wmSizeVal: $('#wmSizeVal'), wmOpac: $('#wmOpac'), wmOpacVal: $('#wmOpacVal'),
   wmColor: $('#wmColor'), wmBg: $('#wmBg'),
-  suffix: $('#suffix'), keepDims: $('#keepDims'), dragLayer: $('#dragLayer'),
+  prefix: $('#prefix'), suffix: $('#suffix'), keepDims: $('#keepDims'), dragLayer: $('#dragLayer'),
+  presets: Array.from(document.querySelectorAll('.presets button')),
   resetOpts: $('#resetOpts')
 };
 
@@ -479,6 +497,7 @@ function readOpts() {
       color: el.wmColor.value,
       bg: el.wmBg.checked
     },
+    prefix: el.prefix.value.trim(),
     suffix: el.suffix.value.trim(),
     keepDims: el.keepDims.checked
   };
@@ -711,7 +730,7 @@ async function preview() {
 function outName(item, w, h, mime, o) {
   const clean = item.name.replace(/\.[^.]+$/, '');
   const dims = o.keepDims ? `-${w}x${h}` : '';
-  return `${clean}${o.suffix}${dims}.${ext(mime)}`;
+  return `${o.prefix || ''}${clean}${o.suffix}${dims}.${ext(mime)}`;
 }
 
 function uniqueName(name, used) {
@@ -880,7 +899,7 @@ el.resetOpts.addEventListener('click', () => {
   el.wmOpac.value = 70; el.wmColor.value = '#ffffff'; el.wmBg.checked = true;
   wmPos = 'bd';
   [...el.wmPos.children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.pos === 'bd')));
-  el.suffix.value = ''; el.keepDims.checked = false;
+  el.prefix.value = ''; el.suffix.value = ''; el.keepDims.checked = false;
   syncUI(); schedulePreview();
 });
 
@@ -899,12 +918,93 @@ window.seinely = {
     if (o.wmText !== undefined) el.wmText.value = o.wmText;
     if (o.wmSize) el.wmSize.value = o.wmSize;
     if (o.wmOpac) el.wmOpac.value = o.wmOpac;
+    if (o.prefix !== undefined) el.prefix.value = o.prefix;
     if (o.suffix !== undefined) el.suffix.value = o.suffix;
     if (o.keepDims !== undefined) el.keepDims.checked = !!o.keepDims;
     syncUI(); schedulePreview();
   }
 };
 
+/* ---------- formats courants ---------- */
+function applyPreset(spec) {
+  const [mode, dim] = spec.split(':');
+  el.mode.value = mode;
+  if (mode === 'fit') {
+    const [w, h] = dim.split('x');
+    el.fitW.value = w; el.fitH.value = h;
+  } else {
+    el.oneVal.value = dim;
+  }
+  markPresets(); syncUI(); schedulePreview(); saveOpts();
+  if (window.S && S.announce) S.announce('Format appliqué');
+}
+
+function markPresets() {
+  el.presets.forEach(b => {
+    const [mode, dim] = b.dataset.preset.split(':');
+    let on = el.mode.value === mode;
+    if (on && mode === 'fit') {
+      const [w, h] = dim.split('x');
+      on = String(el.fitW.value) === w && String(el.fitH.value) === h;
+    } else if (on) {
+      on = String(el.oneVal.value) === dim;
+    }
+    b.setAttribute('aria-pressed', String(!!on));
+  });
+}
+
+el.presets.forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+
+/* ---------- réglages conservés ---------- */
+const OPTS_KEY = 'seinely.images.opts';
+
+function snapshot() {
+  return {
+    mode: el.mode.value, fitW: el.fitW.value, fitH: el.fitH.value, oneVal: el.oneVal.value,
+    upscale: el.upscale.checked, format: el.format.value, quality: el.quality.value,
+    wmOn: el.wmOn.checked, wmText: el.wmText.value, wmSize: el.wmSize.value,
+    wmOpac: el.wmOpac.value, wmColor: el.wmColor.value, wmBg: el.wmBg.checked, pos: wmPos,
+    prefix: el.prefix.value, suffix: el.suffix.value, keepDims: el.keepDims.checked
+  };
+}
+
+function saveOpts() {
+  try { localStorage.setItem(OPTS_KEY, JSON.stringify(snapshot())); } catch (e) {}
+}
+
+function restoreOpts() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(OPTS_KEY) || 'null'); } catch (e) { return; }
+  if (!s) return;
+  el.mode.value = s.mode || 'fit';
+  if (s.fitW) el.fitW.value = s.fitW;
+  if (s.fitH) el.fitH.value = s.fitH;
+  if (s.oneVal) el.oneVal.value = s.oneVal;
+  el.upscale.checked = !!s.upscale;
+  el.format.value = s.format || 'auto';
+  if (s.quality) el.quality.value = s.quality;
+  el.wmOn.checked = !!s.wmOn;
+  if (s.wmText != null) el.wmText.value = s.wmText;
+  if (s.wmSize) el.wmSize.value = s.wmSize;
+  if (s.wmOpac) el.wmOpac.value = s.wmOpac;
+  if (s.wmColor) el.wmColor.value = s.wmColor;
+  el.wmBg.checked = !!s.wmBg;
+  el.prefix.value = s.prefix || '';
+  el.suffix.value = s.suffix || '';
+  el.keepDims.checked = !!s.keepDims;
+  if (s.pos) {
+    wmPos = s.pos;
+    [...el.wmPos.children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.pos === wmPos)));
+  }
+  syncUI();
+}
+
+const saveSoon = (() => { let t; return () => { clearTimeout(t); t = setTimeout(saveOpts, 300); }; })();
+document.querySelector('.panel').addEventListener('input', saveSoon);
+document.querySelector('.panel').addEventListener('change', saveSoon);
+
+restoreOpts();
+markPresets();
 syncUI();
 })();
 </script>

@@ -50,6 +50,8 @@ body{overflow:hidden}
 .meta-line{font-family:var(--mono);font-size:.66rem;color:var(--muted);margin-top:8px;display:flex;gap:14px;flex-wrap:wrap}
 .editor-bar{display:flex;gap:6px;align-items:center;margin:18px 0 10px;flex-wrap:wrap}
 .chip{font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 9px;color:var(--muted);cursor:pointer}
+.backlink{display:inline-block;font-size:.85rem;color:var(--pine);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:3px 10px;margin:0 6px 6px 0;min-height:24px;line-height:1.4}
+.backlink:hover{border-color:var(--pine);background:var(--pine-wash)}
 .chip[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:#F6F3EA}
 .md{width:100%;min-height:340px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:.82rem;line-height:1.7;padding:14px 16px;border-radius:var(--radius)}
 .preview{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;min-height:340px;font-size:.95rem;line-height:1.65}
@@ -127,6 +129,7 @@ body{overflow:hidden}
     </div>
     <div class="side-ft">
       <button class="btn plain" id="btnExport">Exporter tout (JSON)</button>
+      <button class="btn plain" id="btnExportMd">Exporter tout (Markdown)</button>
       <button class="btn plain" id="btnImport">Importer</button>
       <button class="btn plain" id="btnSample">Charger un exemple</button>
     </div>
@@ -310,6 +313,9 @@ function open(id) {
         <button class="chip" id="modeRead" aria-pressed="${view.mode === 'read'}">Lire</button>
         <button class="chip" id="modeSplit" aria-pressed="${view.mode === 'split'}">Côte à côte</button>
         <span style="flex:1"></span>
+        <button class="chip" id="btnMd">Exporter en Markdown</button>
+        <button class="chip" id="btnUp" aria-label="Monter la page dans l'arbre" title="Monter">↑</button>
+        <button class="chip" id="btnDown" aria-label="Descendre la page dans l'arbre" title="Descendre">↓</button>
         <button class="chip" id="btnSub">+ Sous-page</button>
         <button class="chip" id="btnDel">Supprimer</button>
       </div>
@@ -317,6 +323,10 @@ function open(id) {
       <div style="margin-top:22px">
         <div class="crumb">Tâches liées</div>
         <div id="pageTasks"></div>
+      </div>
+      <div style="margin-top:22px" id="backlinksWrap">
+        <div class="crumb">Pages qui mentionnent celle-ci</div>
+        <div id="pageBacklinks"></div>
       </div>`;
     renderEditor(p);
     bindNote(p);
@@ -359,6 +369,49 @@ function syncPageHeading() {
   h.hidden = !!document.querySelector('.preview h1');
 }
 
+function backlinksFor(p) {
+  const t = (p.title || '').trim().toLowerCase();
+  if (t.length < 3) return [];
+  const needle = '[[' + (p.title || '').trim().toLowerCase() + ']]';
+  return state.pages.filter(x => x.id !== p.id && x.type !== 'db' &&
+    ((x.body || '').toLowerCase().includes(needle) ||
+     (x.body || '').toLowerCase().includes(t) ||
+     (x.title || '').toLowerCase().includes(t)));
+}
+
+function renderBacklinks(p) {
+  const list = backlinksFor(p);
+  const wrap = $('#backlinksWrap');
+  const box = $('#pageBacklinks');
+  if (!wrap || !box) return;
+  wrap.hidden = !list.length;
+  box.innerHTML = list.map(x => `<a href="#${x.id}" data-id="${x.id}" class="backlink">${S.esc(x.title || 'Sans titre')}</a>`).join('');
+}
+
+function movePage(p, dir) {
+  const sibs = state.pages.filter(x => (x.parentId || '') === (p.parentId || ''));
+  const i = sibs.findIndex(x => x.id === p.id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= sibs.length) { S.toast(dir < 0 ? 'Déjà en premier' : 'Déjà en dernier'); return; }
+  const a = state.pages.indexOf(p), b = state.pages.indexOf(sibs[j]);
+  state.pages[a] = sibs[j];
+  state.pages[b] = p;
+  save(); renderTree();
+  S.announce((dir < 0 ? 'Page montée' : 'Page descendue'));
+}
+
+function mdOf(p) {
+  const t = (p.title || 'Sans titre').trim();
+  if (p.type === 'db') {
+    const cols = p.cols || [];
+    const head = '| ' + cols.map(c => c.name).join(' | ') + ' |';
+    const sep = '| ' + cols.map(() => '---').join(' | ') + ' |';
+    const rows = (p.rows || []).map(r => '| ' + cols.map(c => String(r[c.id] == null ? '' : r[c.id]).replace(/\|/g, '\\|')).join(' | ') + ' |');
+    return `# ${t}\n\n${[head, sep, ...rows].join('\n')}`;
+  }
+  return `# ${t}\n\n${p.body || ''}`.trim();
+}
+
 function bindNote(p) {
   $('#pTitle').addEventListener('input', e => {
     p.title = e.target.value; p.updated = new Date().toISOString();
@@ -376,7 +429,14 @@ function bindNote(p) {
     state.tasks.forEach(t => { if (ids.includes(t.pageId)) t.pageId = ''; });
     save(); state.active = null; renderHome();
   };
+  $('#btnMd').onclick = () => {
+    S.download(`${(p.title || 'page').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'page'}.md`, mdOf(p), 'text/markdown;charset=utf-8');
+    S.toast('Page exportée en Markdown');
+  };
+  $('#btnUp').onclick = () => movePage(p, -1);
+  $('#btnDown').onclick = () => movePage(p, 1);
   renderPageTasks(p);
+  renderBacklinks(p);
 }
 
 /* ---------- bases ---------- */
@@ -573,6 +633,13 @@ document.addEventListener('click', e => {
   if (tf) { e.preventDefault(); view.taskFilter = tf.dataset.tf; renderTasks(); renderTree(); return; }
 });
 $('#sideToggle').onclick = () => $('#side').classList.toggle('open');
+$('#btnExportMd').onclick = () => {
+  const docs = state.pages.map(x => mdOf(x));
+  const out = ['# ' + 'Espace — export Markdown', '', 'Généré le ' + S.date(S.today()), '', docs.join('\n\n---\n\n')].join('\n');
+  S.download(`seinely-espace-${S.today()}.md`, out, 'text/markdown;charset=utf-8');
+  S.toast('Espace exporté en Markdown');
+};
+
 $('#btnExport').onclick = () => S.exportJSON(state, `seinely-espace-${S.today()}.json`);
 $('#btnImport').onclick = async () => {
   const data = await S.importJSON();

@@ -69,6 +69,14 @@ details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-heigh
 .empty h2{font-size:clamp(1.5rem,3vw,2rem)}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-left:2px solid var(--pine);background:var(--pine-wash);border-radius:var(--radius);font-size:.8rem;line-height:1.45;color:var(--ink-soft);margin-bottom:14px}
 .banner b{color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 14px}
+.filters .field{flex:1 1 260px;margin:0}
+.chipcheck{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;color:var(--ink-soft);min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:3px;background:var(--card);cursor:pointer}
+.chipcheck input{accent-color:var(--pine);width:15px;height:15px}
+.chipcheck:has(input:checked){border-color:var(--pine);color:var(--pine)}
+.rec-card.rec-paused .rec-dot{animation:none;background:var(--muted)}
+.rec-card.rec-paused .rec-time{color:var(--muted)}
+@media (max-width:520px){.filters .field{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -90,6 +98,15 @@ details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-heigh
         <p class="page-sub">Enregistre, transcris, et sors de chaque call les décisions et les actions — pas un verbatim de plus.</p>
       </div>
       <div class="toolbar"><button class="btn" id="btnNew">Nouvelle réunion</button></div>
+    </div>
+
+    <div class="filters" id="listFilters">
+      <div class="field">
+        <label class="sr" for="q">Rechercher dans les réunions</label>
+        <input type="search" id="q" placeholder="Rechercher un titre, un participant, une note…">
+      </div>
+      <label class="chipcheck"><input type="checkbox" id="onlyOpen"> actions ouvertes</label>
+      <span class="hint" id="qCount" aria-live="polite"></span>
     </div>
 
     <div class="list-wrap" id="listWrap" hidden>
@@ -127,6 +144,7 @@ details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-heigh
         <span class="rec-time" id="recTime">00:00</span>
         <span class="bar" style="margin-left:auto"><b id="recState">prêt</b></span>
         <button class="btn rec" id="btnRec">Enregistrer</button>
+        <button class="btn ghost" id="btnPause" hidden aria-label="Mettre l'enregistrement en pause">Pause</button>
         <button class="btn ghost" id="btnStop" hidden>Arrêter</button>
       </div>
       <p class="hint" id="recHint">L'audio reste sur cet appareil (stockage du navigateur). L'onglet doit rester ouvert.</p>
@@ -244,10 +262,27 @@ function show(v) { VIEWS.forEach(x => { $('#view-' + x).hidden = x !== v; }); wi
 /* ---------- liste ---------- */
 const fmtDur = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
+let searchTerm = '';
+let onlyOpenActions = false;
+
 function renderList() {
-  const list = state.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const all = state.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const q = searchTerm.trim().toLowerCase();
+  let list = all;
+  if (q) {
+    list = list.filter(m => [m.title, m.people, m.notes, m.summary, m.transcript]
+      .filter(Boolean).join(' ').toLowerCase().includes(q));
+  }
+  if (onlyOpenActions) {
+    list = list.filter(m => (m.actions || []).some(a => !a.done));
+  }
+  const filtering = !!q || onlyOpenActions;
+  $('#listFilters').hidden = !all.length;
   $('#listWrap').hidden = !list.length;
-  $('#listEmpty').hidden = !!list.length;
+  $('#listEmpty').hidden = !!all.length;
+  $('#qCount').textContent = filtering
+    ? (list.length ? list.length + ' réunion' + (list.length > 1 ? 's' : '') : 'Aucun résultat')
+    : '';
   $('#listBody').innerHTML = list.map(m => {
     const open = (m.actions || []).filter(a => !a.done).length;
     return `<tr class="rowlink" data-id="${m.id}">
@@ -357,9 +392,40 @@ function summarize(m) {
 /* ---------- enregistrement ---------- */
 let recorder = null, chunks = [], startedAt = 0, timer = null, recognition = null, listening = false, audioBlob = null;
 
+let pausedAccum = 0;
+let pausedAt = 0;
+
+function elapsedSec() {
+  const now = Date.now();
+  const pause = pausedAccum + (pausedAt ? now - pausedAt : 0);
+  return Math.floor((now - startedAt - pause) / 1000);
+}
+
 function updateTimer() {
-  const s = Math.floor((Date.now() - startedAt) / 1000);
-  $('#recTime').textContent = fmtDur(s);
+  $('#recTime').textContent = fmtDur(elapsedSec());
+}
+
+function togglePause() {
+  if (!recorder) return;
+  const btn = $('#btnPause');
+  if (recorder.state === 'recording') {
+    recorder.pause();
+    pausedAt = Date.now();
+    btn.textContent = 'Reprendre';
+    btn.setAttribute('aria-label', 'Reprendre l\u2019enregistrement');
+    $('#recState').textContent = 'en pause';
+    $('#recCard').classList.add('rec-paused');
+    S.announce('Enregistrement en pause');
+  } else if (recorder.state === 'paused') {
+    if (pausedAt) pausedAccum += Date.now() - pausedAt;
+    pausedAt = 0;
+    recorder.resume();
+    btn.textContent = 'Pause';
+    btn.setAttribute('aria-label', 'Mettre l\u2019enregistrement en pause');
+    $('#recState').textContent = 'en cours';
+    $('#recCard').classList.remove('rec-paused');
+    S.announce('Enregistrement repris');
+  }
 }
 
 async function startRecording() {
@@ -383,7 +449,11 @@ async function startRecording() {
     timer = setInterval(updateTimer, 500);
     $('#recCard').classList.add('rec-on');
     $('#recState').textContent = 'en cours';
-    $('#btnRec').disabled = true; $('#btnStop').hidden = false;
+    pausedAccum = 0; pausedAt = 0;
+    $('#btnRec').disabled = true;
+    $('#btnStop').hidden = false;
+    $('#btnPause').hidden = false;
+    $('#btnPause').textContent = 'Pause';
   } catch (e) {
     banner('Micro refusé ou indisponible (' + (e.name || 'erreur') + '). Tu peux coller tes notes à la main : l\u2019analyse fonctionne pareil.');
   }
@@ -393,7 +463,8 @@ function stopRecording() {
   if (recorder && recorder.state !== 'inactive') recorder.stop();
   clearInterval(timer);
   $('#recCard').classList.remove('rec-on');
-  $('#btnRec').disabled = false; $('#btnStop').hidden = true;
+  $('#btnRec').disabled = false; $('#btnStop').hidden = true; $('#btnPause').hidden = true;
+  pausedAt = 0;
 }
 
 function startRecognition() {
@@ -437,7 +508,7 @@ async function saveMeeting() {
     title, date: $('#mDate').value || S.today(),
     people: $('#mPeople').value.trim(),
     notes, transcript: '',
-    duration: audioBlob ? Math.round((Date.now() - startedAt) / 1000) : 0,
+    duration: audioBlob ? elapsedSec() : 0,
     audio: !!audioBlob,
     created: new Date().toISOString()
   };
@@ -537,6 +608,10 @@ $('#btnNew').onclick = $('#btnNew2').onclick = () => {
 $('#btnCancel').onclick = () => { if (recorder && recorder.state !== 'inactive') stopRecording(); show('list'); };
 $('#btnRec').onclick = startRecording;
 $('#btnStop').onclick = stopRecording;
+$('#btnPause').onclick = togglePause;
+
+$('#q').addEventListener('input', S.debounce(() => { searchTerm = $('#q').value; renderList(); }, 120));
+$('#onlyOpen').addEventListener('change', () => { onlyOpenActions = $('#onlyOpen').checked; renderList(); });
 $('#btnTranscribe').onclick = startRecognition;
 $('#btnSave').onclick = saveMeeting;
 $('#btnBack').onclick = () => { renderList(); show('list'); };

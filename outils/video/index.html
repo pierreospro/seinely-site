@@ -28,6 +28,11 @@
 .trimbar .sel{position:absolute;top:0;bottom:0;background:rgba(27,74,59,.18);border-left:2px solid var(--pine);border-right:2px solid var(--pine)}
 .trimbar .head{position:absolute;top:0;bottom:0;width:2px;background:var(--clay);left:0}
 .trimbar .lbl{position:absolute;bottom:-18px;font-family:var(--mono);font-size:.6rem;color:var(--muted);transform:translateX(-50%)}
+.trimbar .handle{position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;padding:0;border:0;background:transparent;cursor:ew-resize;z-index:2}
+.trimbar .handle::after{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:4px;background:var(--pine);border-radius:2px;opacity:.85}
+.trimbar .handle:hover::after,.trimbar .handle:focus-visible::after{background:var(--clay);opacity:1}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.76rem;color:var(--ink-soft)}
+.keys kbd{font-family:var(--mono);font-size:.64rem;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:3px;padding:1px 5px;background:var(--card);color:var(--ink)}
 
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(14px,2.4vw,26px);align-items:start;margin-top:18px}
 @media (max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -93,6 +98,10 @@
     <div class="trimbar" id="trimbar" hidden>
       <div class="sel" id="sel"></div>
       <div class="head" id="head"></div>
+      <button class="handle" id="hIn" type="button" role="slider" tabindex="0"
+              aria-label="Début de l'extrait" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0:00,0"></button>
+      <button class="handle" id="hOut" type="button" role="slider" tabindex="0"
+              aria-label="Fin de l'extrait" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0:00,0"></button>
     </div>
   </div>
 
@@ -148,6 +157,17 @@
           </label>
           <p class="hint" id="expHint">L'export se fait en temps réel : un extrait de 40 s prend 40 s.</p>
           <div class="progress" id="prog"><i id="progBar"></i></div>
+        </div>
+
+        <div class="group">
+          <h3>Clavier</h3>
+          <div class="keys">
+            <kbd>Espace</kbd><span>lire / mettre en pause</span>
+            <kbd>← →</kbd><span>reculer / avancer d'une seconde</span>
+            <kbd>Maj + ← →</kbd><span>par cinq secondes</span>
+            <kbd>I</kbd><span>début de l'extrait au curseur</span>
+            <kbd>O</kbd><span>fin de l'extrait au curseur</span>
+          </div>
         </div>
 
         <div class="group">
@@ -209,9 +229,55 @@ function fitSize(w, h) {
 /* ---------- navigation ---------- */
 function updateTrim() {
   const d = video.duration || 1;
-  $('#sel').style.left = (inP / d) * 100 + '%';
-  $('#sel').style.width = Math.max(0, ((outP - inP) / d) * 100) + '%';
+  const pi = (inP / d) * 100, po = (outP / d) * 100;
+  $('#sel').style.left = pi + '%';
+  $('#sel').style.width = Math.max(0, po - pi) + '%';
   $('#head').style.left = (video.currentTime / d) * 100 + '%';
+  const hi = $('#hIn'), ho = $('#hOut');
+  if (!hi || !ho) return;
+  hi.style.left = pi + '%';
+  ho.style.left = po + '%';
+  [hi, ho].forEach(h => h.setAttribute('aria-valuemax', d.toFixed(1)));
+  hi.setAttribute('aria-valuenow', inP.toFixed(1));
+  hi.setAttribute('aria-valuetext', 'début ' + fmt(inP));
+  ho.setAttribute('aria-valuenow', outP.toFixed(1));
+  ho.setAttribute('aria-valuetext', 'fin ' + fmt(outP));
+}
+
+/* poignées : glisser pour caler l'extrait, flèches au clavier */
+function bindHandle(el, which) {
+  if (!el) return;
+  let dragging = false;
+  const move = (clientX) => {
+    if (!video.duration) return;
+    const r = $('#trimbar').getBoundingClientRect();
+    const t = S.clamp(((clientX - r.left) / r.width) * video.duration, 0, video.duration);
+    if (which === 'in') inP = Math.min(t, outP - 0.2);
+    else outP = Math.max(t, inP + 0.2);
+    $('#inVal').value = inP.toFixed(1);
+    $('#outVal').value = outP.toFixed(1);
+    updateTrim(); updateDur();
+  };
+  el.addEventListener('pointerdown', e => {
+    dragging = true;
+    el.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+    move(e.clientX);
+  });
+  el.addEventListener('pointermove', e => { if (dragging) { e.preventDefault(); move(e.clientX); } });
+  el.addEventListener('pointerup', e => { dragging = false; el.releasePointerCapture(e.pointerId); });
+  el.addEventListener('pointercancel', () => { dragging = false; });
+  el.addEventListener('click', e => e.stopPropagation());
+  el.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 1 : 0.1;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault(); e.stopPropagation();
+      const d = e.key === 'ArrowLeft' ? -step : step;
+      if (which === 'in') { inP = S.clamp(inP + d, 0, outP - 0.2); $('#inVal').value = inP.toFixed(1); }
+      else { outP = S.clamp(outP + d, inP + 0.2, video.duration); $('#outVal').value = outP.toFixed(1); }
+      updateTrim(); updateDur();
+    }
+  });
 }
 function updateDur() {
   const d = Math.max(0, outP - inP);
@@ -476,6 +542,35 @@ if (!window.MediaRecorder) {
   $('#expHint').textContent = 'Ce navigateur ne supporte pas MediaRecorder : l\u2019export est indisponible.';
   $('#btnExport').disabled = true;
 }
+
+bindHandle($('#hIn'), 'in');
+bindHandle($('#hOut'), 'out');
+
+/* raccourcis clavier : jamais dans un champ de saisie */
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (['input', 'textarea', 'select', 'button', 'a'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!video.duration) return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    e.preventDefault();
+    const step = e.shiftKey ? 5 : 1;
+    video.currentTime = S.clamp(video.currentTime + (k === 'ArrowLeft' ? -step : step), 0, video.duration);
+  }
+  else if (k === 'i' || k === 'I') { e.preventDefault(); $('#setIn').click(); S.announce('Début de l’extrait à ' + fmt(inP)); }
+  else if (k === 'o' || k === 'O') { e.preventDefault(); $('#setOut').click(); S.announce('Fin de l’extrait à ' + fmt(outP)); }
+});
+
+/* réglages conservés d'une session à l'autre */
+const prefs = S.store('seinely.montage.prefs');
+const saved = prefs.get() || {};
+if (saved.quality) $('#quality').value = saved.quality;
+if (typeof saved.audio === 'boolean') $('#keepAudio').checked = saved.audio;
+const savePrefs = () => prefs.set({ quality: $('#quality').value, audio: $('#keepAudio').checked });
+$('#quality').addEventListener('change', savePrefs);
+$('#keepAudio').addEventListener('change', savePrefs);
+
 renderCues();
 });
 </script>

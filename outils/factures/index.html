@@ -94,6 +94,16 @@
   body{background:#fff}
   #sheet{position:static;left:0;width:auto;min-height:auto;margin:0;padding:18mm 16mm;box-shadow:none}
 }
+.rest{font-size:.7rem;color:var(--clay);letter-spacing:.02em}
+.pay-box{border:1px solid var(--line);border-radius:3px;background:var(--paper-soft);padding:14px}
+.pay-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.pay-row .field{margin:0;flex:1 1 140px}
+.pay-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pay-list li{display:flex;align-items:center;gap:10px;font-size:.84rem;border-top:1px solid var(--line);padding-top:6px}
+.pay-list li .amt{margin-left:auto;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pay-list li button{border:0;background:none;color:var(--muted);cursor:pointer;min-width:24px;min-height:24px;border-radius:3px}
+.pay-list li button:hover{color:var(--clay);background:var(--clay-wash)}
+.pay-list .empty-pay{color:var(--muted);font-size:.8rem;border-top:0;padding-top:0}
 </style>
 </head>
 <body>
@@ -167,7 +177,7 @@
       <div class="sheet-pane">
         <div class="section-title">Client</div>
         <div class="grid2">
-          <div class="field"><label for="cName">Nom ou société</label><input id="cName" type="text" autocomplete="off" placeholder="Atelier Marceau"></div>
+          <div class="field"><label for="cName">Nom ou société</label><input id="cName" type="text" autocomplete="off" list="clientList" placeholder="Atelier Marceau"><datalist id="clientList"></datalist></div>
           <div class="field"><label for="cEmail">E-mail</label><input id="cEmail" type="email" autocomplete="off" placeholder="compta@atelier.fr"></div>
         </div>
         <div class="field"><label for="cAddr">Adresse</label><input id="cAddr" type="text" autocomplete="off" placeholder="12 rue des Lilas"></div>
@@ -201,11 +211,23 @@
 
         <div class="grid2" style="margin-top:18px">
           <div class="field"><label for="fDiscount">Remise (%)</label><input id="fDiscount" type="number" min="0" max="100" step="0.5" value="0"></div>
-          <div class="field"><label for="fPaid">Payée le (facultatif)</label><input id="fPaid" type="date"></div>
+          <div class="field"><label for="fPaid">Soldée le (facultatif)</label><input id="fPaid" type="date"></div>
+        </div>
+
+        <div class="section-title">Encaissements</div>
+        <div class="pay-box">
+          <div class="pay-row">
+            <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
+            <div class="field"><label for="payAmount">Montant reçu</label><input id="payAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
+            <button class="btn ghost sm" id="payAdd" type="button">Ajouter</button>
+            <button class="btn ghost sm" id="payFull" type="button">Encaisser le solde</button>
+          </div>
+          <ul class="pay-list" id="payList" aria-live="polite"></ul>
+          <p class="hint" id="payBal"></p>
         </div>
         <div class="field"><label for="fNotes">Note sur la facture</label><textarea id="fNotes" rows="2" placeholder="Merci de votre confiance."></textarea></div>
 
-        <div class="totals" id="totals"></div>
+        <div class="totals" id="totals" aria-live="polite" aria-atomic="true"></div>
       </div>
 
       <aside class="side-pane">
@@ -294,7 +316,9 @@ document.addEventListener('DOMContentLoaded', () => {
 'use strict';
 
 const db = S.store('seinely.factures');
-const state = db.get() || { v: 1, settings: {}, invoices: [], seq: { year: new Date().getFullYear(), n: 0 } };
+const state = db.get() || { v: 1, settings: {}, invoices: [], clients: [], seq: { year: new Date().getFullYear(), n: 0 } };
+if (!state.clients) state.clients = [];
+state.invoices.forEach(i => { if (!Array.isArray(i.payments)) i.payments = []; });
 if (!state.invoices) state.invoices = [];
 if (!state.seq) state.seq = { year: new Date().getFullYear(), n: 0 };
 const $ = s => document.querySelector(s);
@@ -328,15 +352,28 @@ function totals(inv) {
   return { ht, discount: ht - netHT, netHT, tva, ttc: netHT + tva, rates, lines };
 }
 
+function paidSum(inv) {
+  return (inv.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+}
+
+function balanceOf(inv) {
+  const t = totals(inv).ttc;
+  if (inv.paid) return 0;
+  return Math.max(0, Math.round((t - paidSum(inv)) * 100) / 100);
+}
+
 function statusOf(inv) {
   if (inv.paid) return 'payee';
+  if (balanceOf(inv) <= 0.005) return 'payee';
   const due = inv.due ? new Date(inv.due) : null;
   if (due && due < new Date(new Date().toDateString())) return 'retard';
+  if (paidSum(inv) > 0) return 'partielle';
   return inv.sent ? 'envoyee' : 'brouillon';
 }
 const STATUS = {
   brouillon: ['Brouillon', ''],
   envoyee: ['Envoyée', 'pine'],
+  partielle: ['Acompte', 'pine'],
   payee: ['Payée', 'ok'],
   retard: ['En retard', 'bad']
 };
@@ -379,9 +416,10 @@ function renderList() {
   const inv = state.invoices.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.number.localeCompare(a.number));
   const t = inv.map(i => ({ i, t: totals(i), st: statusOf(i) }));
   const sum = (f) => t.reduce((a, x) => a + f(x), 0);
-  const paid = sum(x => x.st === 'payee' ? x.t.ttc : 0);
-  const waiting = sum(x => x.st === 'envoyee' || x.st === 'retard' ? x.t.ttc : 0);
-  const late = sum(x => x.st === 'retard' ? x.t.ttc : 0);
+  const collectedOf = ({ i, t }) => (i.paid ? t.ttc : Math.min(paidSum(i), t.ttc));
+  const paid = sum(x => collectedOf(x));
+  const waiting = sum(x => (x.st === 'brouillon' ? 0 : Math.max(0, x.t.ttc - collectedOf(x))));
+  const late = sum(x => (x.st === 'retard' ? Math.max(0, x.t.ttc - collectedOf(x)) : 0));
   const draft = sum(x => x.st === 'brouillon' ? x.t.ttc : 0);
 
   $('#summary').innerHTML = [
@@ -401,7 +439,10 @@ function renderList() {
       <td>${S.esc(i.client.name || '—')}</td>
       <td>${S.date(i.date)}</td>
       <td>${S.date(i.due)}</td>
-      <td class="num amount">${S.money(t.ttc)}</td>
+      <td class="num amount">${S.money(t.ttc)}${(() => {
+        const bal = t.ttc - collectedOf({ i, t });
+        return bal > 0.005 && bal < t.ttc - 0.005 ? `<div class="rest">reste ${S.money(bal)}</div>` : '';
+      })()}</td>
       <td>${pill(st)}</td>
       <td style="white-space:nowrap;text-align:right">
         <button class="iconbtn btn-xs" data-dup="${i.id}" title="Dupliquer" aria-label="Dupliquer">⧉</button>
@@ -426,8 +467,47 @@ function openEditor(inv) {
   $('#cAddr').value = c.addr || ''; $('#cZip').value = c.zip || ''; $('#cCity').value = c.city || '';
   $('#fNumber').value = current.number; $('#fDate').value = current.date; $('#fDue').value = current.due;
   $('#fDiscount').value = current.discount || 0; $('#fPaid').value = current.paid || '';
+  if (!Array.isArray(current.payments)) current.payments = [];
+  $('#payDate').value = S.today();
+  $('#payAmount').value = '';
+  renderPayments();
   $('#fNotes').value = current.notes || '';
   renderLines(); renderTotals(); updateStatusNote(); renderSheet(current); show('edit');
+}
+
+function renderPayments() {
+  const list = $('#payList');
+  const pays = current.payments || [];
+  list.innerHTML = pays.length
+    ? pays.map((p, i) => `<li>
+        <span>${S.date(p.date)}${p.note ? ' · ' + S.esc(p.note) : ''}</span>
+        <span class="amt">${S.money(Number(p.amount) || 0)}</span>
+        <button type="button" data-delpay="${i}" aria-label="Supprimer l'encaissement du ${S.date(p.date)}">✕</button>
+      </li>`).join('')
+    : '<li class="empty-pay">Aucun encaissement : la facture est due en entier.</li>';
+  const ttc = totals({ ...current, discount: current.discount }).ttc;
+  const paid = paidSum(current);
+  const bal = Math.max(0, Math.round((ttc - paid) * 100) / 100);
+  $('#payBal').textContent = paid
+    ? `Encaissé ${S.money(paid)} · reste ${S.money(bal)}${bal <= 0.005 ? ' — soldée' : ''}`
+    : `Total dû ${S.money(ttc)}`;
+  const note = $('#statusNote');
+  if (note) {
+    const st = statusOf(current);
+    note.innerHTML = `Statut : <b>${STATUS[st][0].toLowerCase()}</b>${paid ? ` — ${S.money(paid)} encaissés, reste ${S.money(bal)}` : ''}.`;
+  }
+}
+
+function addPayment(amount, note) {
+  const val = Math.round(Number(amount) * 100) / 100;
+  if (!val || val <= 0) { S.toast('Montant invalide'); return false; }
+  if (!Array.isArray(current.payments)) current.payments = [];
+  current.payments.push({ date: $('#payDate').value || S.today(), amount: val, note: note || '' });
+  current.paid = '';
+  $('#fPaid').value = '';
+  renderPayments();
+  S.announce(`Encaissement de ${S.money(val)} ajouté`);
+  return true;
 }
 
 function renderLines() {
@@ -480,8 +560,38 @@ function collect() {
   current.sent = current.sent || false;
 }
 
+function upsertClient(c) {
+  if (!c.name) return;
+  const key = c.name.trim().toLowerCase();
+  const i = state.clients.findIndex(x => (x.name || '').trim().toLowerCase() === key);
+  const rec = { name: c.name.trim(), email: c.email, addr: c.addr, zip: c.zip, city: c.city };
+  if (i >= 0) state.clients[i] = rec; else state.clients.push(rec);
+  renderClients();
+}
+
+function renderClients() {
+  const dl = $('#clientList');
+  if (!dl) return;
+  dl.innerHTML = state.clients
+    .slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    .map(c => `<option value="${S.esc(c.name)}">${S.esc([c.city, c.email].filter(Boolean).join(' · '))}</option>`)
+    .join('');
+}
+
+function fillClientFromName() {
+  const v = $('#cName').value.trim().toLowerCase();
+  if (!v) return;
+  const c = state.clients.find(x => (x.name || '').trim().toLowerCase() === v);
+  if (!c) return;
+  $('#cEmail').value = c.email || '';
+  $('#cAddr').value = c.addr || '';
+  $('#cZip').value = c.zip || '';
+  $('#cCity').value = c.city || '';
+}
+
 function save() {
   collect();
+  upsertClient(current.client);
   const i = state.invoices.findIndex(x => x.id === current.id);
   if (i >= 0) state.invoices[i] = JSON.parse(JSON.stringify(current));
   else state.invoices.push(JSON.parse(JSON.stringify(current)));
@@ -606,6 +716,38 @@ $('#btnBack2').onclick = () => show('list');
 $('#btnSettings').onclick = () => { fillSettings(); show('settings'); };
 $('#btnSaveSettings').onclick = saveSettings;
 $('#btnSave').onclick = save;
+$('#cName').addEventListener('change', fillClientFromName);
+renderClients();
+
+$('#payAdd').onclick = () => {
+  if (addPayment($('#payAmount').value)) {
+    $('#payAmount').value = '';
+    renderTotals();
+    scheduleSheet();
+    S.toast('Encaissement enregistré');
+  }
+};
+$('#payFull').onclick = () => {
+  const bal = balanceOf(current);
+  if (bal <= 0.005) { S.toast('Déjà soldée'); return; }
+  $('#payAmount').value = bal.toFixed(2);
+  if (addPayment(bal)) {
+    $('#payAmount').value = '';
+    renderTotals();
+    scheduleSheet();
+    S.toast('Solde encaissé');
+  }
+};
+$('#payList').addEventListener('click', e => {
+  const b = e.target.closest('[data-delpay]');
+  if (!b) return;
+  const i = Number(b.dataset.delpay);
+  current.payments.splice(i, 1);
+  renderPayments();
+  renderTotals();
+  scheduleSheet();
+  S.toast('Encaissement retiré');
+});
 
 $('#btnAddLine').onclick = () => {
   collect();
@@ -622,6 +764,7 @@ $('#linesBody').addEventListener('input', e => {
   current.lines[idx][f] = e.target.type === 'number' ? Number(e.target.value) : e.target.value;
   tr.querySelector('.line-total').textContent = S.money((Number(current.lines[idx].qty) || 0) * (Number(current.lines[idx].price) || 0));
   renderTotals(); scheduleSheet();
+  if (typeof renderPayments === 'function' && current) renderPayments();
 });
 $('#linesBody').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;

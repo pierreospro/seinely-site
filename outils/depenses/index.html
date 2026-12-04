@@ -109,6 +109,13 @@
 .cats li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cats li button{border:0;background:none;color:var(--muted);cursor:pointer;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;line-height:1;font-size:.72rem;border-radius:50%;flex:0 0 auto}
 .cats li button:hover{color:var(--clay);background:var(--clay-wash)}
+.cats li button[data-rename]:hover{color:var(--pine);background:var(--pine-wash)}
+.monthnav{display:flex;align-items:center;gap:4px}
+.monthnav button{border:1px solid var(--line-strong);background:var(--card);border-radius:3px;min-width:24px;min-height:24px;cursor:pointer;color:var(--ink-soft);font-size:.7rem;line-height:1}
+.monthnav button:hover{border-color:var(--pine);color:var(--pine)}
+.monthnav select{flex:1}
+.recur{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;color:var(--ink-soft);min-height:24px;align-self:end;padding-bottom:10px}
+.recur input{accent-color:var(--pine)}
 .addcat{display:flex;gap:6px}
 .addcat input{flex:1;min-width:0;font-size:.8rem}
 .addcat .btn{flex:0 0 auto}
@@ -148,7 +155,7 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
 
 <h1 class="sr">Suivi des dépenses</h1>
 
-<section class="stats" id="stats" aria-label="Synthèse" hidden>
+<section class="stats" id="stats" aria-label="Synthèse" aria-live="polite" aria-atomic="true" hidden>
   <div class="stat">
     <span class="k" id="stSpendK">Dépensé</span>
     <span class="v" id="stSpend">0,00 €</span>
@@ -240,6 +247,10 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
           <label for="aMethod">Moyen <span class="opt">(optionnel)</span></label>
           <select id="aMethod"></select>
         </div>
+        <label class="recur">
+          <input type="checkbox" id="aRecurring">
+          <span>chaque mois</span>
+        </label>
         <button class="btn" type="submit" id="addBtn">Ajouter <span class="kbd">⏎</span></button>
       </div>
     </form>
@@ -260,11 +271,17 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
         <div class="box-hd">
           <h2 id="opsTitle">Opérations</h2>
           <span class="count" id="txCount">0 / 0</span>
+          <button class="btn ghost sm" type="button" id="btnRecur" style="margin-left:auto"
+                  title="Copier les dépenses marquées « chaque mois » depuis le mois précédent">reprendre les récurrentes</button>
         </div>
         <div class="filters">
           <div class="f">
             <label for="fMonth">Mois</label>
-            <select id="fMonth"></select>
+            <div class="monthnav">
+              <button type="button" id="prevMonth" aria-label="Mois précédent">◀</button>
+              <select id="fMonth"></select>
+              <button type="button" id="nextMonth" aria-label="Mois suivant">▶</button>
+            </div>
           </div>
           <div class="f">
             <label for="fCat">Catégorie</label>
@@ -360,6 +377,18 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
       <button class="btn" type="submit">Enregistrer</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="catDlg" aria-labelledby="catTitle">
+  <div class="dlg-hd"><h2 id="catTitle">Renommer la catégorie</h2></div>
+  <div class="confirm-bd">
+    <input type="text" id="catName" maxlength="24" aria-label="Nouveau nom de la catégorie">
+    <p class="hint" style="margin-top:8px">Les dépenses et le budget suivent le nouveau nom.</p>
+  </div>
+  <div class="dlg-ft">
+    <button class="btn ghost" type="button" id="catNo">Annuler</button>
+    <button class="btn" type="button" id="catYes">Renommer</button>
+  </div>
 </dialog>
 
 <dialog id="confirmDlg" aria-labelledby="cfTitle" aria-describedby="cfBody">
@@ -511,6 +540,9 @@ function pickDefaultMonth() {
 
 function fillFilters() {
   const ms = distinctMonths();
+  // un mois sans dépense reste sélectionnable (navigation ◀ ▶)
+  if (filters.month !== 'all' && !ms.includes(filters.month)) ms.push(filters.month);
+  ms.sort((a, b) => b.localeCompare(a));
   $('#fMonth').innerHTML = '<option value="all">Tous les mois</option>' +
     ms.map(m => `<option value="${m}">${monthLong(m)}</option>`).join('');
   if (filters.month !== 'all' && ms.length && !ms.includes(filters.month)) filters.month = ms[0];
@@ -756,7 +788,7 @@ function renderBudgets() {
 
 function renderCats() {
   $('#catList').innerHTML = state.cats.map(c =>
-    `<li><span>${S.esc(c)}</span><button type="button" data-cat="${S.esc(c)}" aria-label="Supprimer la catégorie ${S.esc(c)}" title="Supprimer">✕</button></li>`
+    `<li><span>${S.esc(c)}</span><button type="button" data-rename="${S.esc(c)}" aria-label="Renommer la catégorie ${S.esc(c)}" title="Renommer">✎</button><button type="button" data-cat="${S.esc(c)}" aria-label="Supprimer la catégorie ${S.esc(c)}" title="Supprimer">✕</button></li>`
   ).join('');
 }
 
@@ -787,7 +819,8 @@ function addTx(data) {
     amount: round2(data.amount),
     cat: data.cat,
     label: data.label || 'Sans libellé',
-    method: data.method || ''
+    method: data.method || '',
+    recurring: !!data.recurring
   });
   save();
   if (filters.month !== 'all') filters.month = data.date.slice(0, 7);
@@ -954,7 +987,7 @@ function wire() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { S.toast('Date invalide'); $('#aDate').focus(); return; }
     if (!isFinite(amount) || amount <= 0) { S.toast('Montant invalide'); $('#aAmount').focus(); return; }
     const cat = state.cats.includes($('#aCat').value) ? $('#aCat').value : (state.cats.includes('Divers') ? 'Divers' : state.cats[0]);
-    addTx({ date, amount, cat, label: $('#aLabel').value.trim(), method: $('#aMethod').value });
+    addTx({ date, amount, cat, label: $('#aLabel').value.trim(), method: $('#aMethod').value, recurring: $('#aRecurring').checked });
     $('#aAmount').value = '';
     $('#aLabel').value = '';
     $('#aAmount').focus();
@@ -964,6 +997,37 @@ function wire() {
   $('#fillToday').addEventListener('click', () => { $('#aDate').value = S.today(); });
 
   $('#fMonth').addEventListener('change', e => { filters.month = e.target.value; renderAll(); });
+
+  const shiftMonth = (delta) => {
+    const base = filters.month === 'all' ? todayYM() : filters.month;
+    const [y, m] = base.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    const next = d.toISOString().slice(0, 7);
+    filters.month = next;
+    renderAll();
+    S.announce('Mois de ' + monthShort(next));
+  };
+  $('#prevMonth').addEventListener('click', () => shiftMonth(-1));
+  $('#nextMonth').addEventListener('click', () => shiftMonth(1));
+
+  $('#btnRecur').addEventListener('click', () => {
+    const month = filters.month === 'all' ? todayYM() : filters.month;
+    const [y, m] = month.split('-').map(Number);
+    const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+    const src = state.tx.filter(t => t.recurring && t.date.slice(0, 7) === prev);
+    if (!src.length) { S.toast('Aucune dépense récurrente le mois précédent'); return; }
+    let added = 0;
+    src.forEach(t => {
+      const day = Math.min(Number(t.date.slice(8, 10)) || 1, 28);
+      const date = month + '-' + String(day).padStart(2, '0');
+      const dup = state.tx.some(x => x.date.slice(0, 7) === month && x.label === t.label && x.amount === t.amount);
+      if (dup) return;
+      state.tx.push({ id: S.uid(), date, amount: t.amount, cat: t.cat, label: t.label, method: t.method, recurring: true });
+      added++;
+    });
+    save(); renderAll();
+    S.toast(added ? `${added} dépense${added > 1 ? 's' : ''} reportée${added > 1 ? 's' : ''} sur ${monthShort(month)}` : 'Déjà reportées pour ce mois');
+  });
   $('#fCat').addEventListener('change', e => { filters.cat = e.target.value; renderAll(); });
   $('#fSearch').addEventListener('input', S.debounce(e => { filters.q = e.target.value; renderAll(); }, 130));
 
@@ -998,10 +1062,18 @@ function wire() {
   $('#editClose').addEventListener('click', closeEdit);
   $('#editCancel').addEventListener('click', closeEdit);
 
+  $('#catNo').addEventListener('click', () => $('#catDlg').close());
+  $('#catYes').addEventListener('click', commitCatRename);
+  $('#catName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commitCatRename(); }
+  });
+
   $('#addCat').addEventListener('click', addCategory);
   $('#newCat').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } });
 
   $('#catList').addEventListener('click', e => {
+    const ren = e.target.closest('[data-rename]');
+    if (ren) { openCatRename(ren.dataset.rename); return; }
     const b = e.target.closest('[data-cat]');
     if (!b) return;
     const cat = b.dataset.cat;
@@ -1086,6 +1158,38 @@ function wire() {
       renderMonthChart();
     }
   }, 160));
+}
+
+let renamingCat = '';
+
+function openCatRename(cat) {
+  if (cat === 'Divers') { S.toast('« Divers » ne peut pas être renommée'); return; }
+  renamingCat = cat;
+  $('#catTitle').textContent = 'Renommer « ' + cat + ' »';
+  $('#catName').value = cat;
+  $('#catDlg').showModal();
+  setTimeout(() => { $('#catName').focus(); $('#catName').select(); }, 30);
+}
+
+function commitCatRename() {
+  const next = $('#catName').value.trim();
+  const prev = renamingCat;
+  $('#catDlg').close();
+  if (!next || next === prev) return;
+  if (state.cats.some(c => c.toLowerCase() === next.toLowerCase())) {
+    S.toast('Cette catégorie existe déjà');
+    return;
+  }
+  state.cats = state.cats.map(c => (c === prev ? next : c));
+  state.tx.forEach(t => { if (t.cat === prev) t.cat = next; });
+  if (state.budgets.cats[prev] != null) {
+    state.budgets.cats[next] = state.budgets.cats[prev];
+    delete state.budgets.cats[prev];
+  }
+  if (filters.cat === prev) filters.cat = next;
+  save();
+  renderAll();
+  S.toast(`« ${prev} » devient « ${next} »`);
 }
 
 function addCategory() {

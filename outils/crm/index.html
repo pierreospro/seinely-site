@@ -54,6 +54,26 @@
 @media (max-width:560px){.grid2{grid-template-columns:1fr}}
 .search{max-width:280px}
 .dlg-bd .grid2{gap:10px}
+.relances{border:1px solid var(--line-strong);border-left:3px solid var(--clay);border-radius:3px;background:var(--card);padding:12px 14px;margin-bottom:18px}
+.rel-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.rel-hd b{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--clay)}
+.rel-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.rel-list li{display:flex;align-items:center;gap:10px;font-size:.86rem;padding:5px 0;border-top:1px solid var(--line)}
+.rel-list li:first-child{border-top:0}
+.rel-list .who{font-weight:500}
+.rel-list .when{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-left:auto;white-space:nowrap}
+.rel-list .late{color:var(--clay)}
+.rel-list button{border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);border-radius:3px;font-size:.72rem;padding:3px 8px;min-height:24px;cursor:pointer}
+.rel-list button:hover{border-color:var(--pine);color:var(--pine)}
+.act-add{display:flex;gap:6px;align-items:center}
+.act-add select{flex:0 0 auto;width:auto}
+.act-add input{flex:1}
+.act-list{list-style:none;margin:8px 0 0;padding:0;max-height:150px;overflow:auto}
+.act-list li{display:flex;gap:8px;align-items:baseline;font-size:.8rem;padding:4px 0;border-top:1px solid var(--line)}
+.act-list li:first-child{border-top:0}
+.act-list .t{font-family:var(--mono);font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:58px}
+.act-list .d{font-family:var(--mono);font-size:.68rem;color:var(--muted);margin-left:auto;white-space:nowrap}
+.act-list .empty-act{color:var(--muted);border-top:0}
 </style>
 </head>
 <body>
@@ -78,9 +98,13 @@
     </div>
   </div>
 
-  <div class="kpis" id="kpis"></div>
+  <div class="kpis" id="kpis" aria-live="polite" aria-atomic="true"></div>
 
   <section id="viewBoard">
+    <div class="relances" id="relances" hidden>
+      <div class="rel-hd"><b>À relancer</b><span class="hint" id="relCount"></span></div>
+      <ul class="rel-list" id="relList"></ul>
+    </div>
     <div class="board" id="board"></div>
     <div class="empty" id="boardEmpty" hidden style="margin-top:16px">
       <h2>Ton pipeline est vide.</h2>
@@ -116,7 +140,8 @@
   <div class="toolbar" style="margin-top:26px;border-top:1px solid var(--line);padding-top:16px">
     <button class="btn plain" id="btnExport">Exporter (JSON)</button>
     <button class="btn plain" id="btnExportCSV">Exporter les leads (CSV)</button>
-    <button class="btn plain" id="btnImport">Importer</button>
+    <button class="btn plain" id="btnImport">Importer (JSON)</button>
+    <button class="btn plain" id="btnImportCSV">Importer des leads (CSV)</button>
   </div>
 </main>
 
@@ -136,6 +161,19 @@
       </div>
       <div class="field"><label for="dAction">Prochaine action</label><input id="dAction" type="text" placeholder="Envoyer le devis"></div>
       <div class="field"><label for="dNotes">Notes</label><textarea id="dNotes" rows="3"></textarea></div>
+
+      <div class="field">
+        <label for="dActText">Journal d'activité</label>
+        <div class="act-add">
+          <select id="dActType" aria-label="Type d'activité">
+            <option value="note">Note</option><option value="appel">Appel</option>
+            <option value="email">E-mail</option><option value="reunion">Réunion</option>
+          </select>
+          <input id="dActText" type="text" placeholder="Compte-rendu rapide…">
+          <button class="btn ghost sm" type="button" id="dActAdd">Ajouter</button>
+        </div>
+        <ul class="act-list" id="dActList" aria-live="polite"></ul>
+      </div>
     </div>
     <div class="dlg-ft">
       <button class="btn danger" type="button" id="dealDelete" hidden>Supprimer</button>
@@ -213,6 +251,39 @@ function renderKpis() {
 }
 
 /* ---------- tableau ---------- */
+function contactName(id) {
+  const c = state.contacts.find(x => x.id === id);
+  return c ? (c.company || c.name || '') : '';
+}
+
+function renderRelances() {
+  const box = $('#relances');
+  if (!box) return;
+  const horizon = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const due = state.deals
+    .filter(d => d.nextDate && d.stage !== 'won' && d.stage !== 'lost' && d.nextDate <= horizon)
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  box.hidden = !due.length;
+  if (!due.length) return;
+  const today = S.today();
+  $('#relCount').textContent = due.length + ' sur les 7 prochains jours';
+  $('#relList').innerHTML = due.map(d => {
+    const late = d.nextDate < today;
+    return `<li data-lead="${d.id}">
+      <span class="who">${S.esc(d.title)}</span>
+      <span class="muted" style="font-size:.78rem">${S.esc(contactName(d.contactId) || d.action || '')}</span>
+      <span class="when ${late ? 'late' : ''}">${late ? 'en retard · ' : ''}${S.date(d.nextDate)}</span>
+      <button type="button" data-nudge="${d.id}" aria-label="Reporter la relance de ${S.esc(d.title)} de 7 jours">+7 j</button>
+      <button type="button" data-done="${d.id}" aria-label="Marquer la relance de ${S.esc(d.title)} comme faite">Fait</button>
+    </li>`;
+  }).join('');
+}
+
+function logActivity(d, type, text) {
+  if (!Array.isArray(d.activities)) d.activities = [];
+  d.activities.push({ id: S.uid(), date: S.today(), type, text });
+}
+
 function renderBoard() {
   const q = query.toLowerCase();
   const matches = d => !q || (d.title + ' ' + (contactById(d.contactId)?.name || '') + ' ' + (contactById(d.contactId)?.company || '')).toLowerCase().includes(q);
@@ -306,8 +377,24 @@ function fillStageSelect(selected) {
   $('#dStage').innerHTML = state.stages.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${S.esc(s.name)}</option>`).join('');
 }
 
+let draftActs = [];
+
+function renderActs() {
+  const ul = $('#dActList');
+  if (!ul) return;
+  ul.innerHTML = draftActs.length
+    ? draftActs.slice().reverse().map((a, i) => `<li>
+        <span class="t">${S.esc(a.type || 'note')}</span>
+        <span>${S.esc(a.text)}</span>
+        <span class="d">${S.date(a.date)}</span>
+      </li>`).join('')
+    : '<li class="empty-act">Rien encore. Chaque échange noté ici reste avec le lead.</li>';
+}
+
 function openDeal(id) {
   editingDeal = id ? state.deals.find(d => d.id === id) : null;
+  draftActs = editingDeal ? JSON.parse(JSON.stringify(editingDeal.activities || [])) : [];
+  renderActs();
   const d = editingDeal || { title: '', contactId: '', amount: 0, stage: 'new', nextDate: '', action: '', notes: '' };
   $('#dealTitle').textContent = editingDeal ? 'Modifier le lead' : 'Nouveau lead';
   $('#dTitle').value = d.title || '';
@@ -318,6 +405,7 @@ function openDeal(id) {
   $('#dAction').value = d.action || '';
   $('#dNotes').value = d.notes || '';
   $('#dealDelete').hidden = !editingDeal;
+  $('#dActText').value = '';
   $('#dlgDeal').showModal();
   setTimeout(() => $('#dTitle').focus(), 30);
 }
@@ -334,19 +422,37 @@ $('#dealForm').addEventListener('submit', e => {
     notes: $('#dNotes').value.trim()
   };
   if (!data.title) { S.toast('Donne un intitulé au lead'); return; }
+  if (editingDeal && editingDeal.stage !== data.stage) {
+    const nm = st => (state.stages.find(s => s.id === st) || {}).name || st;
+    draftActs.push({ id: S.uid(), date: S.today(), type: 'étape', text: `${nm(editingDeal.stage)} → ${nm(data.stage)}` });
+  }
+  data.activities = draftActs;
   if (editingDeal) {
     Object.assign(editingDeal, data);
     editingDeal.closedAt = (data.stage === 'won' || data.stage === 'lost') ? (editingDeal.closedAt || S.today()) : '';
   } else {
     state.deals.push(Object.assign({ id: S.uid(), created: S.today(), closedAt: (data.stage === 'won' || data.stage === 'lost') ? S.today() : '' }, data));
   }
-  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts();
+  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
+});
+
+$('#dActAdd').addEventListener('click', () => {
+  const text = $('#dActText').value.trim();
+  if (!text) { $('#dActText').focus(); return; }
+  draftActs.push({ id: S.uid(), date: S.today(), type: $('#dActType').value, text });
+  $('#dActText').value = '';
+  renderActs();
+  S.announce('Activité ajoutée au journal');
+});
+
+$('#dActText').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('#dActAdd').click(); }
 });
 
 $('#dealDelete').addEventListener('click', () => {
   if (!editingDeal) return;
   state.deals = state.deals.filter(d => d.id !== editingDeal.id);
-  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts();
+  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
   S.toast('Lead supprimé');
 });
 
@@ -395,7 +501,7 @@ function sample() {
     { id: S.uid(), title: 'Shooting produit', contactId: c.id, amount: 950, stage: 'new', nextDate: day(-2), action: 'Envoyer les tarifs', notes: '', created: day(-1), closedAt: '' },
     { id: S.uid(), title: 'Pack maintenance 12 mois', contactId: a.id, amount: 3600, stage: 'won', nextDate: '', action: '', notes: '', created: day(-40), closedAt: day(-5) }
   );
-  save(); renderBoard(); renderKpis(); renderContacts();
+  save(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
 }
 
 /* ---------- exports ---------- */
@@ -431,16 +537,108 @@ document.addEventListener('click', e => {
   const row = e.target.closest('[data-cid]');
   if (row && !e.target.closest('button')) openContact(row.dataset.cid);
 });
+$('#relList').addEventListener('click', e => {
+  const n = e.target.closest('[data-nudge]');
+  if (n) {
+    const d = state.deals.find(x => x.id === n.dataset.nudge);
+    if (!d) return;
+    const base = new Date(d.nextDate + 'T00:00:00');
+    base.setDate(base.getDate() + 7);
+    d.nextDate = base.toISOString().slice(0, 10);
+    logActivity(d, 'relance', 'Relance reportée au ' + S.date(d.nextDate));
+    save(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
+    S.toast('Relance reportée au ' + S.date(d.nextDate));
+    return;
+  }
+  const f = e.target.closest('[data-done]');
+  if (f) {
+    const d = state.deals.find(x => x.id === f.dataset.done);
+    if (!d) return;
+    logActivity(d, 'relance', (d.action || 'Relance') + ' — faite');
+    d.nextDate = ''; d.action = '';
+    save(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
+    S.toast('Relance marquée faite');
+  }
+});
+
 $('#btnExport').onclick = () => S.exportJSON(state, `seinely-crm-${S.today()}.json`);
 $('#btnExportCSV').onclick = toCSV;
+$('#btnImportCSV').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.csv,text/csv,text/plain';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => importLeadsCSV(String(rd.result || ''));
+    rd.readAsText(f, 'utf-8');
+  };
+  inp.click();
+};
+
+function importLeadsCSV(text) {
+  const rows = S.parseCSV(text);
+  if (!rows.length) { S.toast('CSV vide ou illisible'); return; }
+  const pick = (r, keys) => {
+    for (const k of keys) {
+      const hit = Object.keys(r).find(h => h.trim().toLowerCase() === k);
+      if (hit && String(r[hit]).trim()) return String(r[hit]).trim();
+    }
+    return '';
+  };
+  const stageKey = (v) => {
+    const s = String(v || '').toLowerCase();
+    const byId = state.stages.find(x => x.id === s || x.name.toLowerCase() === s);
+    if (byId) return byId.id;
+    if (/gagn|won/.test(s)) return 'won';
+    if (/perdu|lost/.test(s)) return 'lost';
+    if (/devis|quote|propal/.test(s)) return 'quote';
+    if (/contact|qualif/.test(s)) return 'contact';
+    return 'new';
+  };
+  let added = 0;
+  rows.forEach(r => {
+    const title = pick(r, ['intitule', 'intitulé', 'titre', 'title', 'lead', 'nom', 'name', 'opportunite', 'opportunité']);
+    if (!title) return;
+    let contactId = '';
+    const cname = pick(r, ['contact', 'nom du contact', 'personne']);
+    const company = pick(r, ['societe', 'société', 'entreprise', 'company', 'compte']);
+    if (cname || company) {
+      const key = (cname || company).toLowerCase();
+      let c = state.contacts.find(x => (x.name || '').toLowerCase() === key || (x.company || '').toLowerCase() === key);
+      if (!c) {
+        c = { id: S.uid(), name: cname || company, company, email: pick(r, ['email', 'e-mail', 'mail']), phone: pick(r, ['telephone', 'téléphone', 'tel', 'phone']), notes: '' };
+        state.contacts.push(c);
+      }
+      contactId = c.id;
+    }
+    state.deals.push({
+      id: S.uid(), title,
+      contactId,
+      amount: Number(String(pick(r, ['montant', 'amount', 'valeur', 'value'])).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0,
+      stage: stageKey(pick(r, ['etape', 'étape', 'stage', 'statut', 'status'])),
+      nextDate: (pick(r, ['date_action', 'prochaine action le', 'next date', 'echeance', 'échéance']) || '').slice(0, 10),
+      action: pick(r, ['prochaine_action', 'prochaine action', 'action', 'next step']),
+      notes: pick(r, ['notes', 'note', 'commentaire']),
+      activities: [],
+      created: S.today(),
+      closedAt: ''
+    });
+    added++;
+  });
+  if (!added) { S.toast('Aucun lead reconnu dans ce CSV'); return; }
+  save(); renderBoard(); renderKpis(); renderContacts(); renderRelances();
+  S.toast(`${added} lead${added > 1 ? 's' : ''} importé${added > 1 ? 's' : ''}`);
+}
 $('#btnImport').onclick = async () => {
   const data = await S.importJSON();
   if (!data || !data.deals) { S.toast('Fichier non reconnu'); return; }
   state.deals = data.deals; state.contacts = data.contacts || []; state.stages = data.stages || DEFAULT_STAGES;
-  save(); renderBoard(); renderKpis(); renderContacts(); S.toast(`${data.deals.length} leads importés`);
+  save(); renderBoard(); renderKpis(); renderContacts(); renderRelances(); S.toast(`${data.deals.length} leads importés`);
 };
 
-renderBoard(); renderKpis(); renderContacts();
+renderBoard(); renderKpis(); renderContacts(); renderRelances();
 });
 </script>
 </body>
