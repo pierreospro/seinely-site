@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM — Seinely</title>
+<meta name="description" content="Un pipeline simple : tes leads, tes montants, ta prochaine action. Sans compte, sans serveur.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 64px}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.head-row .page-title{flex:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:20px}
+.kpis div{background:var(--card);padding:14px 16px}
+.kpis .k{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.kpis .v{font-family:var(--mono);font-size:1.3rem;font-variant-numeric:tabular-nums}
+.kpis .v.pos{color:var(--pine)}
+.kpis .sub{font-size:.72rem;color:var(--muted);margin-top:4px}
+
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);gap:12px;overflow-x:auto;padding-bottom:14px;align-items:start}
+.col{background:var(--paper-soft);border:1px solid var(--line);border-radius:var(--radius);min-height:180px;display:flex;flex-direction:column}
+.col.over{border-color:var(--pine);background:var(--pine-wash)}
+.col-hd{display:flex;align-items:baseline;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper-soft);z-index:1}
+.col-hd h2{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;font-weight:400;color:var(--ink-soft)}
+.col-hd .n{margin-left:auto;font-family:var(--mono);font-size:.66rem;color:var(--muted)}
+.col-hd .sum{font-family:var(--mono);font-size:.66rem;color:var(--muted)}
+.col-body{padding:10px;display:grid;gap:8px;min-height:60px}
+.col.won .col-hd{background:var(--pine-wash)}
+.col.lost .col-hd{background:var(--clay-wash)}
+
+.deal{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 11px;cursor:grab;transition:border-color .12s var(--ease),box-shadow .12s var(--ease)}
+.deal:hover{border-color:var(--line-strong)}
+.deal:active{cursor:grabbing}
+.deal.dragging{opacity:.45}
+.deal .t{font-size:.86rem;line-height:1.3;margin-bottom:4px}
+.deal .co{font-size:.74rem;color:var(--muted);margin-bottom:8px}
+.deal .row2{display:flex;align-items:center;gap:6px}
+.deal .amt{font-family:var(--mono);font-size:.78rem}
+.deal .due{margin-left:auto;font-family:var(--mono);font-size:.64rem;color:var(--muted)}
+.deal .due.late{color:var(--clay)}
+.deal .notes{font-size:.72rem;color:var(--muted);margin-top:6px;line-height:1.4}
+
+.empty-col{border:1px dashed var(--line-strong);border-radius:var(--radius);padding:14px 10px;text-align:center;font-size:.74rem;color:var(--muted)}
+
+.list-wrap{border:1px solid var(--line);background:var(--card);border-radius:var(--radius);overflow:auto}
+.list-wrap .table th{background:var(--card)}
+.amount{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.field{display:grid;gap:5px;margin-bottom:10px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.grid2{grid-template-columns:1fr}}
+.search{max-width:280px}
+.dlg-bd .grid2{gap:10px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>CRM</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+  <div class="head-row">
+    <div>
+      <h1 class="page-title">Pipeline</h1>
+      <p class="page-sub">Tes leads, leurs montants, la prochaine action. Glisse une carte pour la faire avancer.</p>
+    </div>
+    <div class="toolbar">
+      <input type="search" id="q" class="search" placeholder="Rechercher un lead, une société…" aria-label="Rechercher">
+      <button class="btn ghost" id="btnContacts">Contacts</button>
+      <button class="btn" id="btnNewDeal">Nouveau lead</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section id="viewBoard">
+    <div class="board" id="board"></div>
+    <div class="empty" id="boardEmpty" hidden style="margin-top:16px">
+      <h2>Ton pipeline est vide.</h2>
+      <p>Un lead, c'est un nom, un montant et une prochaine action. Le reste vient après.</p>
+      <div class="toolbar" style="justify-content:center">
+        <button class="btn" id="btnNewDeal2">Ajouter un lead</button>
+        <button class="btn ghost" id="btnSample">Charger un exemple</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewContacts" hidden>
+    <div class="head-row" style="margin-top:8px">
+      <div><h2 class="page-title" style="font-size:1.6rem">Contacts</h2></div>
+      <div class="toolbar"><button class="btn" id="btnNewContact">Nouveau contact</button></div>
+    </div>
+    <div class="list-wrap" id="contactsWrap" hidden>
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Nom</th><th scope="col">Société</th><th scope="col">E-mail</th><th scope="col">Téléphone</th>
+          <th scope="col" class="num">Leads</th><th scope="col" class="num">Pipeline</th><th scope="col"></th>
+        </tr></thead>
+        <tbody id="contactsBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="contactsEmpty">
+      <h2>Pas encore de contact.</h2>
+      <p>Un contact peut exister sans lead. C'est le carnet d'adresses qui alimente le pipeline.</p>
+      <button class="btn" id="btnNewContact2">Ajouter un contact</button>
+    </div>
+  </section>
+
+  <div class="toolbar" style="margin-top:26px;border-top:1px solid var(--line);padding-top:16px">
+    <button class="btn plain" id="btnExport">Exporter (JSON)</button>
+    <button class="btn plain" id="btnExportCSV">Exporter les leads (CSV)</button>
+    <button class="btn plain" id="btnImport">Importer</button>
+  </div>
+</main>
+
+<!-- dialogue lead -->
+<dialog id="dlgDeal">
+  <form method="dialog" id="dealForm">
+    <div class="dlg-hd"><h2 id="dealTitle">Nouveau lead</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-bd">
+      <div class="field"><label for="dTitle">Intitulé</label><input id="dTitle" type="text" required placeholder="Refonte du site"></div>
+      <div class="grid2">
+        <div class="field"><label for="dContact">Contact</label><select id="dContact"></select></div>
+        <div class="field"><label for="dAmount">Montant (€ HT)</label><input id="dAmount" type="number" min="0" step="50" value="0"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="dStage">Étape</label><select id="dStage"></select></div>
+        <div class="field"><label for="dDate">Prochaine action le</label><input id="dDate" type="date"></div>
+      </div>
+      <div class="field"><label for="dAction">Prochaine action</label><input id="dAction" type="text" placeholder="Envoyer le devis"></div>
+      <div class="field"><label for="dNotes">Notes</label><textarea id="dNotes" rows="3"></textarea></div>
+    </div>
+    <div class="dlg-ft">
+      <button class="btn danger" type="button" id="dealDelete" hidden>Supprimer</button>
+      <button class="btn ghost" value="cancel">Annuler</button>
+      <button class="btn" type="submit" id="dealSave">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- dialogue contact -->
+<dialog id="dlgContact">
+  <form method="dialog" id="contactForm">
+    <div class="dlg-hd"><h2 id="contactTitle">Nouveau contact</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-bd">
+      <div class="grid2">
+        <div class="field"><label for="pName">Nom</label><input id="pName" type="text" required placeholder="Camille Roux"></div>
+        <div class="field"><label for="pCompany">Société</label><input id="pCompany" type="text" placeholder="Atelier Marceau"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="pEmail">E-mail</label><input id="pEmail" type="email" placeholder="camille@atelier.fr"></div>
+        <div class="field"><label for="pPhone">Téléphone</label><input id="pPhone" type="text" placeholder="06 00 00 00 00"></div>
+      </div>
+      <div class="field"><label for="pNotes">Notes</label><textarea id="pNotes" rows="3"></textarea></div>
+    </div>
+    <div class="dlg-ft">
+      <button class="btn danger" type="button" id="contactDelete" hidden>Supprimer</button>
+      <button class="btn ghost" value="cancel">Annuler</button>
+      <button class="btn" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/assets/tool.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+const $ = s => document.querySelector(s);
+const db = S.store('seinely.crm');
+
+const DEFAULT_STAGES = [
+  { id: 'new', name: 'Nouveau', prob: 10 },
+  { id: 'contact', name: 'Contacté', prob: 30 },
+  { id: 'quote', name: 'Devis envoyé', prob: 60 },
+  { id: 'won', name: 'Gagné', prob: 100 },
+  { id: 'lost', name: 'Perdu', prob: 0 }
+];
+
+const state = db.get() || { v: 1, stages: DEFAULT_STAGES, contacts: [], deals: [] };
+if (!state.stages) state.stages = DEFAULT_STAGES;
+if (!state.contacts) state.contacts = [];
+if (!state.deals) state.deals = [];
+const save = () => db.set(state);
+
+const stageById = id => state.stages.find(s => s.id === id) || state.stages[0];
+const contactById = id => state.contacts.find(c => c.id === id);
+const isOpen = d => d.stage !== 'won' && d.stage !== 'lost';
+let editingDeal = null, editingContact = null, query = '';
+
+/* ---------- indicateurs ---------- */
+function renderKpis() {
+  const open = state.deals.filter(isOpen);
+  const total = open.reduce((a, d) => a + Number(d.amount || 0), 0);
+  const weighted = open.reduce((a, d) => a + Number(d.amount || 0) * (stageById(d.stage).prob || 0) / 100, 0);
+  const now = new Date();
+  const wonMonth = state.deals.filter(d => d.stage === 'won' && d.closedAt &&
+    new Date(d.closedAt).getMonth() === now.getMonth() && new Date(d.closedAt).getFullYear() === now.getFullYear());
+  const wonTotal = wonMonth.reduce((a, d) => a + Number(d.amount || 0), 0);
+  const late = open.filter(d => d.nextDate && d.nextDate < S.today()).length;
+
+  $('#kpis').innerHTML = `
+    <div><div class="k">Pipeline ouvert</div><div class="v">${S.money(total)}</div><div class="sub">${open.length} lead${open.length > 1 ? 's' : ''}</div></div>
+    <div><div class="k">Pondéré</div><div class="v">${S.money(weighted)}</div><div class="sub">selon la probabilité de chaque étape</div></div>
+    <div><div class="k">Gagné ce mois</div><div class="v pos">${S.money(wonTotal)}</div><div class="sub">${wonMonth.length} affaire${wonMonth.length > 1 ? 's' : ''}</div></div>
+    <div><div class="k">Actions en retard</div><div class="v ${late ? 'neg' : ''}">${late}</div><div class="sub">${late ? 'à traiter aujourd\u2019hui' : 'rien en retard'}</div></div>`;
+}
+
+/* ---------- tableau ---------- */
+function renderBoard() {
+  const q = query.toLowerCase();
+  const matches = d => !q || (d.title + ' ' + (contactById(d.contactId)?.name || '') + ' ' + (contactById(d.contactId)?.company || '')).toLowerCase().includes(q);
+
+  $('#board').innerHTML = state.stages.map(st => {
+    const items = state.deals.filter(d => d.stage === st.id && matches(d))
+      .sort((a, b) => (a.nextDate || '9999').localeCompare(b.nextDate || '9999'));
+    const sum = items.reduce((a, d) => a + Number(d.amount || 0), 0);
+    const cards = items.map(d => {
+      const c = contactById(d.contactId);
+      const late = d.nextDate && d.nextDate < S.today() && st.id !== 'won' && st.id !== 'lost';
+      return `<article class="deal" draggable="true" data-id="${d.id}" tabindex="0" role="button" aria-label="${S.esc(d.title)}">
+        <div class="t">${S.esc(d.title || 'Sans titre')}</div>
+        ${c ? `<div class="co">${S.esc(c.company || c.name)}</div>` : ''}
+        <div class="row2">
+          <span class="amt">${S.money(d.amount || 0)}</span>
+          ${d.nextDate ? `<span class="due ${late ? 'late' : ''}">${S.date(d.nextDate)}</span>` : ''}
+        </div>
+        ${d.action ? `<div class="notes">${S.esc(d.action)}</div>` : ''}
+      </article>`;
+    }).join('');
+    return `<div class="col ${st.id}" data-stage="${st.id}">
+      <div class="col-hd"><h2>${S.esc(st.name)}</h2><span class="sum">${S.compact(sum)} €</span><span class="n">${items.length}</span></div>
+      <div class="col-body">${cards || `<div class="empty-col">Glisse un lead ici</div>`}</div>
+    </div>`;
+  }).join('');
+
+  $('#boardEmpty').hidden = state.deals.length > 0;
+  $('#board').hidden = state.deals.length === 0;
+  bindBoard();
+}
+
+function bindBoard() {
+  document.querySelectorAll('.deal').forEach(el => {
+    el.addEventListener('click', () => openDeal(el.dataset.id));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeal(el.dataset.id); } });
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', el.dataset.id);
+      e.dataTransfer.effectAllowed = 'move';
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+  });
+  document.querySelectorAll('.col').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('over'));
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.classList.remove('over');
+      const id = e.dataTransfer.getData('text/plain');
+      moveDeal(id, col.dataset.stage);
+    });
+  });
+}
+
+function moveDeal(id, stage) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d || d.stage === stage) return;
+  d.stage = stage;
+  d.closedAt = (stage === 'won' || stage === 'lost') ? S.today() : '';
+  save(); renderBoard(); renderKpis();
+  S.toast(`Déplacé vers « ${stageById(stage).name} »`);
+}
+
+/* ---------- contacts ---------- */
+function renderContacts() {
+  const rows = state.contacts.slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  $('#contactsWrap').hidden = rows.length === 0;
+  $('#contactsEmpty').hidden = rows.length > 0;
+  $('#contactsBody').innerHTML = rows.map(c => {
+    const deals = state.deals.filter(d => d.contactId === c.id);
+    const open = deals.filter(isOpen).reduce((a, d) => a + Number(d.amount || 0), 0);
+    return `<tr data-cid="${c.id}" style="cursor:pointer">
+      <td>${S.esc(c.name)}</td>
+      <td>${S.esc(c.company || '—')}</td>
+      <td>${S.esc(c.email || '—')}</td>
+      <td>${S.esc(c.phone || '—')}</td>
+      <td class="num">${deals.length}</td>
+      <td class="num amount">${S.money(open)}</td>
+      <td style="text-align:right"><button class="iconbtn" data-delc="${c.id}" title="Supprimer" aria-label="Supprimer le contact">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---------- dialogues ---------- */
+function fillContactSelect(selected) {
+  $('#dContact').innerHTML = '<option value="">— aucun —</option>' +
+    state.contacts.slice().sort((a, b) => a.name.localeCompare(b.name))
+      .map(c => `<option value="${c.id}"${c.id === selected ? ' selected' : ''}>${S.esc(c.name)}${c.company ? ' · ' + S.esc(c.company) : ''}</option>`).join('');
+}
+function fillStageSelect(selected) {
+  $('#dStage').innerHTML = state.stages.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${S.esc(s.name)}</option>`).join('');
+}
+
+function openDeal(id) {
+  editingDeal = id ? state.deals.find(d => d.id === id) : null;
+  const d = editingDeal || { title: '', contactId: '', amount: 0, stage: 'new', nextDate: '', action: '', notes: '' };
+  $('#dealTitle').textContent = editingDeal ? 'Modifier le lead' : 'Nouveau lead';
+  $('#dTitle').value = d.title || '';
+  fillContactSelect(d.contactId);
+  $('#dAmount').value = d.amount || 0;
+  fillStageSelect(d.stage || 'new');
+  $('#dDate').value = d.nextDate || '';
+  $('#dAction').value = d.action || '';
+  $('#dNotes').value = d.notes || '';
+  $('#dealDelete').hidden = !editingDeal;
+  $('#dlgDeal').showModal();
+  setTimeout(() => $('#dTitle').focus(), 30);
+}
+
+$('#dealForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const data = {
+    title: $('#dTitle').value.trim(),
+    contactId: $('#dContact').value,
+    amount: Number($('#dAmount').value) || 0,
+    stage: $('#dStage').value,
+    nextDate: $('#dDate').value,
+    action: $('#dAction').value.trim(),
+    notes: $('#dNotes').value.trim()
+  };
+  if (!data.title) { S.toast('Donne un intitulé au lead'); return; }
+  if (editingDeal) {
+    Object.assign(editingDeal, data);
+    editingDeal.closedAt = (data.stage === 'won' || data.stage === 'lost') ? (editingDeal.closedAt || S.today()) : '';
+  } else {
+    state.deals.push(Object.assign({ id: S.uid(), created: S.today(), closedAt: (data.stage === 'won' || data.stage === 'lost') ? S.today() : '' }, data));
+  }
+  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts();
+});
+
+$('#dealDelete').addEventListener('click', () => {
+  if (!editingDeal) return;
+  state.deals = state.deals.filter(d => d.id !== editingDeal.id);
+  save(); $('#dlgDeal').close(); renderBoard(); renderKpis(); renderContacts();
+  S.toast('Lead supprimé');
+});
+
+function openContact(id) {
+  editingContact = id ? state.contacts.find(c => c.id === id) : null;
+  const c = editingContact || { name: '', company: '', email: '', phone: '', notes: '' };
+  $('#contactTitle').textContent = editingContact ? 'Modifier le contact' : 'Nouveau contact';
+  $('#pName').value = c.name || ''; $('#pCompany').value = c.company || '';
+  $('#pEmail').value = c.email || ''; $('#pPhone').value = c.phone || '';
+  $('#pNotes').value = c.notes || '';
+  $('#contactDelete').hidden = !editingContact;
+  $('#dlgContact').showModal();
+  setTimeout(() => $('#pName').focus(), 30);
+}
+
+$('#contactForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const data = {
+    name: $('#pName').value.trim(), company: $('#pCompany').value.trim(),
+    email: $('#pEmail').value.trim(), phone: $('#pPhone').value.trim(), notes: $('#pNotes').value.trim()
+  };
+  if (!data.name) { S.toast('Un nom, au minimum'); return; }
+  if (editingContact) Object.assign(editingContact, data);
+  else state.contacts.push(Object.assign({ id: S.uid(), created: S.today() }, data));
+  save(); $('#dlgContact').close(); renderContacts(); renderBoard();
+});
+
+$('#contactDelete').addEventListener('click', () => {
+  if (!editingContact) return;
+  state.contacts = state.contacts.filter(c => c.id !== editingContact.id);
+  state.deals.forEach(d => { if (d.contactId === editingContact.id) d.contactId = ''; });
+  save(); $('#dlgContact').close(); renderContacts(); renderBoard();
+  S.toast('Contact supprimé');
+});
+
+/* ---------- exemple ---------- */
+function sample() {
+  const a = { id: S.uid(), name: 'Camille Roux', company: 'Atelier Marceau', email: 'camille@atelier-marceau.fr', phone: '06 12 34 56 78', notes: '', created: S.today() };
+  const b = { id: S.uid(), name: 'Nadia Belkacem', company: 'Maison Belkacem', email: 'nadia@maison-bel.fr', phone: '', notes: 'Recommandée par Camille.', created: S.today() };
+  const c = { id: S.uid(), name: 'Thomas Vidal', company: 'Vidal & Fils', email: 't.vidal@vidalfils.fr', phone: '01 45 00 00 00', notes: '', created: S.today() };
+  state.contacts.push(a, b, c);
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  state.deals.push(
+    { id: S.uid(), title: 'Refonte du site vitrine', contactId: a.id, amount: 4800, stage: 'quote', nextDate: day(3), action: 'Relancer le devis', notes: '', created: day(-9), closedAt: '' },
+    { id: S.uid(), title: 'Identité visuelle', contactId: b.id, amount: 2200, stage: 'contact', nextDate: day(1), action: 'Appel de découverte', notes: 'Budget confirmé.', created: day(-4), closedAt: '' },
+    { id: S.uid(), title: 'Shooting produit', contactId: c.id, amount: 950, stage: 'new', nextDate: day(-2), action: 'Envoyer les tarifs', notes: '', created: day(-1), closedAt: '' },
+    { id: S.uid(), title: 'Pack maintenance 12 mois', contactId: a.id, amount: 3600, stage: 'won', nextDate: '', action: '', notes: '', created: day(-40), closedAt: day(-5) }
+  );
+  save(); renderBoard(); renderKpis(); renderContacts();
+}
+
+/* ---------- exports ---------- */
+function toCSV() {
+  const head = ['intitule', 'contact', 'societe', 'montant', 'etape', 'prochaine_action', 'date_action', 'cree_le', 'clos_le'];
+  const lines = state.deals.map(d => {
+    const c = contactById(d.contactId) || {};
+    return [d.title, c.name || '', c.company || '', d.amount || 0, stageById(d.stage).name, d.action || '', d.nextDate || '', d.created || '', d.closedAt || '']
+      .map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+  });
+  S.download(`seinely-crm-leads-${S.today()}.csv`, '\ufeff' + head.join(',') + '\n' + lines.join('\n'));
+}
+
+/* ---------- événements ---------- */
+$('#btnNewDeal').onclick = $('#btnNewDeal2').onclick = () => openDeal(null);
+$('#btnNewContact').onclick = $('#btnNewContact2').onclick = () => openContact(null);
+$('#btnSample').onclick = sample;
+$('#btnContacts').onclick = () => {
+  const on = $('#viewContacts').hidden;
+  $('#viewContacts').hidden = !on; $('#viewBoard').hidden = on;
+  $('#btnContacts').textContent = on ? 'Pipeline' : 'Contacts';
+  if (on) renderContacts();
+};
+$('#q').addEventListener('input', S.debounce(e => { query = e.target.value; renderBoard(); }, 140));
+document.addEventListener('click', e => {
+  const del = e.target.closest('[data-delc]');
+  if (del) {
+    e.stopPropagation();
+    state.contacts = state.contacts.filter(c => c.id !== del.dataset.delc);
+    state.deals.forEach(d => { if (d.contactId === del.dataset.delc) d.contactId = ''; });
+    save(); renderContacts(); renderBoard(); S.toast('Contact supprimé'); return;
+  }
+  const row = e.target.closest('[data-cid]');
+  if (row && !e.target.closest('button')) openContact(row.dataset.cid);
+});
+$('#btnExport').onclick = () => S.exportJSON(state, `seinely-crm-${S.today()}.json`);
+$('#btnExportCSV').onclick = toCSV;
+$('#btnImport').onclick = async () => {
+  const data = await S.importJSON();
+  if (!data || !data.deals) { S.toast('Fichier non reconnu'); return; }
+  state.deals = data.deals; state.contacts = data.contacts || []; state.stages = data.stages || DEFAULT_STAGES;
+  save(); renderBoard(); renderKpis(); renderContacts(); S.toast(`${data.deals.length} leads importés`);
+};
+
+renderBoard(); renderKpis(); renderContacts();
+});
+</script>
+</body>
+</html>

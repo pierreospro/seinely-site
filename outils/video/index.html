@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montage vidéo — Seinely</title>
+<meta name="description" content="Couper un extrait, poser des sous-titres, exporter. Le fichier ne quitte pas ton navigateur.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 64px}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.head-row .page-title{flex:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stage video{display:block;width:100%;max-height:52vh;background:#0E0E0B}
+.stage .empty-stage{padding:clamp(30px,7vw,70px) 24px;text-align:center;background:var(--paper-soft)}
+.stage .empty-stage h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:8px}
+.stage .empty-stage p{color:var(--ink-soft);font-size:.9rem;max-width:46ch;margin:0 auto 16px}
+
+.transport{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.transport .t{font-family:var(--mono);font-size:.72rem;color:var(--muted);white-space:nowrap}
+.transport input[type=range]{flex:1;min-width:160px}
+.transport .timecode{font-family:var(--mono);font-size:.74rem;color:var(--ink);white-space:nowrap}
+
+.trimbar{position:relative;height:26px;background:var(--paper-soft);border-top:1px solid var(--line);cursor:pointer;user-select:none}
+.trimbar .sel{position:absolute;top:0;bottom:0;background:rgba(27,74,59,.18);border-left:2px solid var(--pine);border-right:2px solid var(--pine)}
+.trimbar .head{position:absolute;top:0;bottom:0;width:2px;background:var(--clay);left:0}
+.trimbar .lbl{position:absolute;bottom:-18px;font-family:var(--mono);font-size:.6rem;color:var(--muted);transform:translateX(-50%)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(14px,2.4vw,26px);align-items:start;margin-top:18px}
+@media (max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.field{display:grid;gap:5px;margin-bottom:12px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.field .inline{display:flex;gap:6px}
+.field .inline input{flex:1}
+
+.cues{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
+.cues-hd{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.cues-hd h2{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--ink-soft)}
+.cues-hd .grow{flex:1}
+.cue-list{max-height:260px;overflow:auto}
+.cue{display:grid;grid-template-columns:64px 64px 1fr auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cue:last-child{border-bottom:0}
+.cue input[type=text]{font-size:.84rem;padding:5px 7px}
+.cue input[type=number]{width:100%;font-size:.72rem;padding:5px 4px}
+.cue .unit{font-family:var(--mono);font-size:.6rem;color:var(--muted)}
+.cue-empty{padding:16px;text-align:center;color:var(--muted);font-size:.82rem}
+
+.note{background:var(--card);border:1px solid var(--line);border-left:2px solid var(--pine);border-radius:var(--radius);padding:12px 14px;font-size:.8rem;line-height:1.5;color:var(--ink-soft)}
+.note b{color:var(--ink)}
+.progress{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:10px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:var(--pine);transition:width .12s linear}
+.out{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:14px}
+.out video{width:100%;border:1px solid var(--line);margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Vidéo</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+  <div class="head-row">
+    <div>
+      <h1 class="page-title">Montage express</h1>
+      <p class="page-sub">Couper les silences, poser des sous-titres, exporter un extrait. Le fichier reste sur ton disque.</p>
+    </div>
+    <div class="toolbar">
+      <button class="btn ghost" id="btnPick">Ouvrir une vidéo</button>
+      <button class="btn" id="btnExport" disabled>Exporter l'extrait</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="empty-stage" id="stageEmpty">
+      <h2>Dépose une vidéo pour commencer.</h2>
+      <p>MP4, WebM ou MOV selon ce que ton navigateur sait lire. Rien n'est téléversé : le fichier est lu depuis ton disque.</p>
+      <button class="btn" id="btnPick2">Choisir un fichier</button>
+    </div>
+    <video id="video" playsinline hidden></video>
+    <div class="transport" id="transport" hidden>
+      <span class="timecode" id="now">0:00,0</span>
+      <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Position dans la vidéo">
+      <span class="timecode" id="total">0:00,0</span>
+    </div>
+    <div class="trimbar" id="trimbar" hidden>
+      <div class="sel" id="sel"></div>
+      <div class="head" id="head"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="cues">
+        <div class="cues-hd">
+          <h2>Sous-titres</h2>
+          <span class="pill" id="cueCount">0</span>
+          <span class="grow"></span>
+          <button class="btn plain" id="btnAddCue">ajouter au curseur</button>
+          <button class="btn plain" id="btnSrt">importer .srt</button>
+        </div>
+        <div class="cue-list" id="cueList"><div class="cue-empty">Aucun sous-titre. Place le curseur, puis « ajouter au curseur ».</div></div>
+      </div>
+
+      <div class="out" id="outBox" hidden>
+        <div class="cues-hd" style="padding:0 0 8px"><h2>Extrait exporté</h2></div>
+        <video id="outVideo" controls playsinline></video>
+        <a class="btn block" id="btnDownload" download>Enregistrer le fichier</a>
+      </div>
+    </div>
+
+    <aside>
+      <div class="panel" style="position:static;max-height:none">
+        <div class="group">
+          <h3>Extrait</h3>
+          <div class="field">
+            <label for="inVal">Début (s)</label>
+            <div class="inline"><input id="inVal" type="number" min="0" step="0.1" value="0"><button class="btn ghost sm" id="setIn">ici</button></div>
+          </div>
+          <div class="field">
+            <label for="outVal">Fin (s)</label>
+            <div class="inline"><input id="outVal" type="number" min="0" step="0.1" value="0"><button class="btn ghost sm" id="setOut">ici</button></div>
+          </div>
+          <p class="hint" id="durHint">—</p>
+          <div class="toolbar" style="margin-top:8px">
+            <button class="btn ghost sm" id="btnPreviewClip">Lire l'extrait</button>
+            <button class="btn ghost sm" id="btnReset">Tout garder</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Qualité</h3>
+          <select id="quality" aria-label="Qualité d'export">
+            <option value="2500000">Correcte · 2,5 Mb/s</option>
+            <option value="5000000" selected>Bonne · 5 Mb/s</option>
+            <option value="9000000">Haute · 9 Mb/s</option>
+          </select>
+          <label class="switch" style="margin-top:12px">
+            <input type="checkbox" id="keepAudio" checked>
+            <span class="track"></span><span class="lbl">Garder le son</span>
+          </label>
+          <p class="hint" id="expHint">L'export se fait en temps réel : un extrait de 40 s prend 40 s.</p>
+          <div class="progress" id="prog"><i id="progBar"></i></div>
+        </div>
+
+        <div class="group">
+          <div class="note"><b>À savoir.</b> Le navigateur réencode la vidéo : c'est plus lent qu'un vrai montage, et le son est réencodé aussi. Pour un master, garde ton logiciel habituel.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<input type="file" id="file" accept="video/*" class="sr">
+<input type="file" id="srtFile" accept=".srt,text/plain" class="sr">
+
+<script src="/assets/tool.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+const $ = s => document.querySelector(s);
+const video = $('#video');
+let objectUrl = null, outUrl = null, recorder = null, chunks = [], audioCtx = null, srcNode = null, destNode = null;
+let inP = 0, outP = 0, exportStart = 0, running = false, cues = [], drawnSize = { w: 1280, h: 720 };
+
+const fmt = (t) => {
+  if (!isFinite(t)) return '0:00,0';
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return `${m}:${s.toFixed(1).replace('.', ',').padStart(4, '0')}`;
+};
+
+/* ---------- chargement ---------- */
+function load(file) {
+  if (!file || !file.type.startsWith('video/')) { S.toast('Ce fichier n\u2019est pas une vidéo'); return; }
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(file);
+  video.src = objectUrl;
+  $('#stageEmpty').hidden = true;
+  video.hidden = false;
+  $('#transport').hidden = false;
+  $('#trimbar').hidden = false;
+  video.onloadedmetadata = () => {
+    inP = 0; outP = video.duration;
+    $('#inVal').value = 0;
+    $('#outVal').value = video.duration.toFixed(1);
+    $('#total').textContent = fmt(video.duration);
+    $('#scrub').max = String(video.duration * 10);
+    $('#btnExport').disabled = false;
+    drawnSize = fitSize(video.videoWidth, video.videoHeight);
+    updateTrim(); updateDur();
+    S.toast('Vidéo prête');
+  };
+}
+
+function fitSize(w, h) {
+  const cap = 1920;
+  if (!w || !h) return { w: 1280, h: 720 };
+  const r = Math.min(1, cap / Math.max(w, h));
+  return { w: Math.round(w * r / 2) * 2, h: Math.round(h * r / 2) * 2 };
+}
+
+/* ---------- navigation ---------- */
+function updateTrim() {
+  const d = video.duration || 1;
+  $('#sel').style.left = (inP / d) * 100 + '%';
+  $('#sel').style.width = Math.max(0, ((outP - inP) / d) * 100) + '%';
+  $('#head').style.left = (video.currentTime / d) * 100 + '%';
+}
+function updateDur() {
+  const d = Math.max(0, outP - inP);
+  $('#durHint').textContent = `${fmt(d)} d'extrait · source ${fmt(video.duration || 0)}`;
+}
+video.addEventListener('timeupdate', () => {
+  $('#now').textContent = fmt(video.currentTime);
+  $('#scrub').value = String(Math.round(video.currentTime * 10));
+  updateTrim();
+});
+video.addEventListener('loadedmetadata', () => { $('#scrub').max = String(video.duration * 10); });
+$('#scrub').addEventListener('input', e => { video.currentTime = Number(e.target.value) / 10; });
+$('#trimbar').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  video.currentTime = ((e.clientX - r.left) / r.width) * video.duration;
+});
+$('#setIn').onclick = () => { inP = Math.min(video.currentTime, outP - 0.2); $('#inVal').value = inP.toFixed(1); updateTrim(); updateDur(); };
+$('#setOut').onclick = () => { outP = Math.max(video.currentTime, inP + 0.2); $('#outVal').value = outP.toFixed(1); updateTrim(); updateDur(); };
+$('#inVal').addEventListener('change', e => { inP = S.clamp(Number(e.target.value) || 0, 0, video.duration); updateTrim(); updateDur(); });
+$('#outVal').addEventListener('change', e => { outP = S.clamp(Number(e.target.value) || 0, 0, video.duration); updateTrim(); updateDur(); });
+$('#btnReset').onclick = () => { inP = 0; outP = video.duration; $('#inVal').value = 0; $('#outVal').value = video.duration.toFixed(1); updateTrim(); updateDur(); };
+$('#btnPreviewClip').onclick = () => {
+  video.currentTime = inP; video.play();
+  const stop = () => {
+    if (video.currentTime >= outP) { video.pause(); video.removeEventListener('timeupdate', stop); }
+  };
+  video.addEventListener('timeupdate', stop);
+};
+
+/* ---------- sous-titres ---------- */
+function renderCues() {
+  const box = $('#cueList');
+  $('#cueCount').textContent = cues.length;
+  if (!cues.length) { box.innerHTML = '<div class="cue-empty">Aucun sous-titre. Place le curseur, puis « ajouter au curseur ».</div>'; return; }
+  box.innerHTML = cues.map((c, i) => `
+    <div class="cue" data-cid="${c.id}">
+      <div><input type="number" step="0.1" min="0" data-f="start" value="${c.start.toFixed(1)}" aria-label="Début sous-titre ${i + 1}"><div class="unit">début</div></div>
+      <div><input type="number" step="0.1" min="0" data-f="end" value="${c.end.toFixed(1)}" aria-label="Fin sous-titre ${i + 1}"><div class="unit">fin</div></div>
+      <input type="text" data-f="text" value="${S.esc(c.text)}" placeholder="Texte du sous-titre" aria-label="Texte sous-titre ${i + 1}">
+      <button class="iconbtn" data-del="${c.id}" aria-label="Supprimer le sous-titre">✕</button>
+    </div>`).join('');
+}
+$('#btnAddCue').onclick = () => {
+  const start = video.currentTime;
+  const cue = { id: S.uid(), start, end: Math.min(video.duration, start + 2.5), text: '' };
+  cues.push(cue); cues.sort((a, b) => a.start - b.start); renderCues();
+  setTimeout(() => { const el = document.querySelector(`[data-cid="${cue.id}"] input[type=text]`); if (el) el.focus(); }, 30);
+};
+$('#cueList').addEventListener('input', e => {
+  const row = e.target.closest('[data-cid]'); if (!row) return;
+  const c = cues.find(x => x.id === row.dataset.cid); if (!c) return;
+  const f = e.target.dataset.f;
+  if (f === 'text') c.text = e.target.value;
+  else c[f] = Number(e.target.value) || 0;
+});
+$('#cueList').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  cues = cues.filter(c => c.id !== b.dataset.del); renderCues();
+});
+$('#btnSrt').onclick = () => $('#srtFile').click();
+$('#srtFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const txt = String(r.result).replace(/\r/g, '');
+    const blocks = txt.split(/\n{2,}/);
+    const toSec = s => {
+      const m = s.trim().match(/(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/);
+      return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + Number('0.' + m[4]) : null;
+    };
+    blocks.forEach(b => {
+      const lines = b.split('\n').filter(Boolean);
+      const time = lines.find(l => l.includes('-->'));
+      if (!time) return;
+      const [a, z] = time.split('-->').map(toSec);
+      const text = lines.slice(lines.indexOf(time) + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      if (a != null && z != null && text) cues.push({ id: S.uid(), start: a, end: z, text });
+    });
+    cues.sort((x, y) => x.start - y.start); renderCues();
+    S.toast(`${cues.length} sous-titres importés`);
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+
+/* ---------- rendu ---------- */
+function activeCue(t) { return cues.find(c => t >= c.start && t <= c.end); }
+
+function drawFrame(ctx, w, h, t) {
+  ctx.drawImage(video, 0, 0, w, h);
+  const c = activeCue(t);
+  if (!c || !c.text.trim()) return;
+  const fs = Math.round(h * 0.055);
+  ctx.font = `600 ${fs}px 'Inter Tight', system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const maxW = w * 0.86;
+  const words = c.text.split(/\s+/);
+  const lines = [];
+  let line = '';
+  words.forEach(word => {
+    const test = line ? line + ' ' + word : word;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = word; }
+    else line = test;
+  });
+  if (line) lines.push(line);
+
+  const lh = fs * 1.25;
+  const blockH = lines.length * lh;
+  const pad = fs * 0.42;
+  const boxW = Math.min(maxW, Math.max(...lines.map(l => ctx.measureText(l).width))) + pad * 2;
+  const x = (w - boxW) / 2;
+  const y = h - blockH - pad * 2 - h * 0.07;
+
+  ctx.fillStyle = 'rgba(10,10,8,.72)';
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, boxW, blockH + pad * 2, fs * 0.18); ctx.fill(); }
+  else ctx.fillRect(x, y, boxW, blockH + pad * 2);
+
+  ctx.fillStyle = '#F6F3EA';
+  lines.forEach((l, i) => ctx.fillText(l, w / 2, y + pad + lh * (i + 0.5)));
+}
+
+/* ---------- export ---------- */
+function pickMime() {
+  const list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  return list.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+}
+
+async function exportClip() {
+  if (running) return;
+  if (!video.duration) { S.toast('Ouvre d\u2019abord une vidéo'); return; }
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    S.toast('Ce navigateur ne permet pas l\u2019export vidéo'); return;
+  }
+  const mime = pickMime();
+  if (!mime) { S.toast('Aucun format de sortie supporté'); return; }
+
+  running = true;
+  window.__dbg = { stage: 'start' };
+  window.onerror = (m) => { window.__dbg.err = String(m); };
+  $('#btnExport').disabled = true;
+  $('#outBox').hidden = true;
+  $('#prog').classList.add('on'); $('#progBar').style.width = '0%';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = drawnSize.w; canvas.height = drawnSize.h;
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const vStream = canvas.captureStream(30);
+  let tracks = vStream.getVideoTracks();
+
+  if ($('#keepAudio').checked) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!srcNode) { srcNode = audioCtx.createMediaElementSource(video); destNode = audioCtx.createMediaStreamDestination(); }
+      srcNode.connect(destNode);
+      srcNode.connect(audioCtx.destination);
+      tracks = tracks.concat(destNode.stream.getAudioTracks());
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (e) { S.toast('Audio non capturé, export muet'); }
+  }
+
+  const mixed = new MediaStream(tracks);
+  chunks = [];
+  const bitrate = Number($('#quality').value) || 5000000;
+  recorder = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: bitrate });
+
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    if (outUrl) URL.revokeObjectURL(outUrl);
+    outUrl = URL.createObjectURL(blob);
+    const v = $('#outVideo');
+    // WebM produit par MediaRecorder n'a pas de durée dans son en-tête :
+    // on force le calcul pour que la barre de lecture soit utilisable.
+    v.onloadedmetadata = () => {
+      if (v.duration === Infinity) {
+        v.currentTime = 1e101;
+        v.ontimeupdate = () => { v.ontimeupdate = null; v.currentTime = 0; };
+      }
+    };
+    v.src = outUrl;
+    $('#btnDownload').href = outUrl;
+    $('#btnDownload').download = `seinely-extrait-${S.today()}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+    $('#outBox').hidden = false;
+    $('#outBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('#btnExport').disabled = false;
+    $('#prog').classList.remove('on');
+    running = false;
+    S.toast(`Extrait prêt · ${S.bytes(blob.size)}`);
+  };
+
+  try {
+    video.currentTime = inP;
+    await new Promise((res, rej) => {
+      video.addEventListener('seeked', res, { once: true });
+      setTimeout(rej, 4000);
+    });
+  } catch (e) {
+    window.__dbg.stage = 'seek-timeout';
+    running = false; $('#btnExport').disabled = false; $('#prog').classList.remove('on');
+    S.toast('Impossible de positionner la lecture'); return;
+  }
+
+  exportStart = inP;
+  const total = Math.max(0.2, outP - inP);
+  recorder.start(250);
+  window.__dbg.stage = 'recording';
+  try {
+    await video.play();
+    window.__dbg.stage = 'playing';
+  } catch (e) {
+    window.__dbg.stage = 'play-blocked:' + (e && e.name);
+    stopExport();
+  }
+
+  const tick = () => {
+    if (!running) return;
+    const t = video.currentTime;
+    if (t >= outP || video.ended) { stopExport(); return; }
+    drawFrame(ctx, canvas.width, canvas.height, t);
+    $('#progBar').style.width = Math.min(99, ((t - exportStart) / total) * 100) + '%';
+    requestAnimationFrame(tick);
+  };
+
+  video.muted = false;
+  requestAnimationFrame(tick);
+}
+
+function stopExport() {
+  try { video.pause(); } catch (e) {}
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  if (srcNode && destNode) { try { srcNode.disconnect(destNode); } catch (e) {} }
+  $('#progBar').style.width = '100%';
+}
+
+/* ---------- événements ---------- */
+$('#btnPick').onclick = $('#btnPick2').onclick = () => $('#file').click();
+$('#file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) load(f); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault(); document.body.style.outline = '2px dashed #1B4A3B';
+}));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+  if (ev === 'dragleave' && e.relatedTarget) return;
+  e.preventDefault(); document.body.style.outline = '';
+}));
+document.addEventListener('drop', e => { if (e.dataTransfer?.files?.[0]) load(e.dataTransfer.files[0]); });
+$('#btnExport').onclick = () => exportClip().catch(e => {
+  window.__dbg = Object.assign(window.__dbg || {}, { err: String(e && e.message || e) });
+  running = false;
+  $('#btnExport').disabled = false;
+  $('#prog').classList.remove('on');
+  try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch (_) {}
+  S.toast('Export interrompu');
+});
+
+video.addEventListener('error', () => S.toast('Format vidéo illisible par ce navigateur'));
+
+if (!window.MediaRecorder) {
+  $('#expHint').textContent = 'Ce navigateur ne supporte pas MediaRecorder : l\u2019export est indisponible.';
+  $('#btnExport').disabled = true;
+}
+renderCues();
+});
+</script>
+</body>
+</html>

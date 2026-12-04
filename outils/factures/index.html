@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factures — Seinely</title>
+<meta name="description" content="Créer des factures propres et brandées en quelques secondes, suivre les paiements, imprimer en PDF.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+/* ---------- écran ---------- */
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 64px;max-width:1180px}
+.view[hidden]{display:none}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.head-row .page-title{flex:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- liste ---------- */
+.list-wrap{border:1px solid var(--line);background:var(--card);border-radius:var(--radius);overflow:auto}
+.list-wrap .table th{background:var(--card)}
+.list-wrap .table td:first-child{font-family:var(--mono);font-size:.78rem}
+.list-wrap .table tr.rowlink{cursor:pointer}
+.btn-xs{padding:4px 8px;font-size:.72rem}
+.amount{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:18px}
+.summary div{background:var(--card);padding:14px 16px}
+.summary .k{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.summary .v{font-family:var(--mono);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.summary .v.neg{color:var(--clay)}
+.summary .v.pos{color:var(--pine)}
+
+/* ---------- éditeur ---------- */
+.editor{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,2.4vw,28px);align-items:start}
+@media (max-width:1020px){.editor{grid-template-columns:minmax(0,1fr)}}
+.sheet-pane{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(16px,2.4vw,28px)}
+.side-pane{display:grid;gap:14px;position:sticky;top:84px}
+@media (max-width:1020px){.side-pane{position:static}}
+.field{display:grid;gap:5px;margin-bottom:10px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1.6fr .8fr 1fr;gap:10px}
+@media (max-width:560px){.grid2,.grid3{grid-template-columns:1fr}}
+.section-title{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:26px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.section-title:first-child{margin-top:0}
+
+.lines{width:100%;border-collapse:collapse}
+.lines th{text-align:left;font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:400;padding:0 8px 6px;border-bottom:1px solid var(--line-strong)}
+.lines th.num,.lines td.num{text-align:right}
+.lines td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.lines td input,.lines td select{padding:6px 8px;font-size:.84rem}
+.lines td.l-desc{width:46%}
+.lines td.l-qty{width:80px}
+.lines td.l-price{width:120px}
+.lines td.l-vat{width:88px}
+.lines .line-total{font-family:var(--mono);font-size:.82rem;white-space:nowrap;padding-right:2px}
+.lines .del{opacity:.5;transition:opacity .12s}
+.lines tr:hover .del{opacity:1}
+.line-actions{margin-top:10px}
+
+.totals{margin-top:18px;margin-left:auto;width:min(320px,100%)}
+.totals div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;font-size:.88rem}
+.totals .muted{color:var(--muted)}
+.totals .grand{border-top:1px solid var(--line-strong);margin-top:6px;padding-top:10px;font-family:var(--mono);font-size:1.05rem}
+.totals .grand span:last-child{font-weight:400}
+
+.card-note{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;font-size:.82rem;color:var(--ink-soft);line-height:1.5}
+.card-note b{color:var(--ink);font-weight:600}
+
+/* ---------- feuille imprimée ---------- */
+#sheet{position:absolute;left:-9999px;top:0;width:210mm;min-height:297mm;background:#fff;color:#14140F;padding:18mm 16mm;font-size:10.5pt;line-height:1.45}
+#sheet .s-head{display:flex;justify-content:space-between;gap:20mm;align-items:flex-start;padding-bottom:6mm;border-bottom:1.2pt solid #14140F}
+#sheet .s-brand{font-family:var(--serif);font-size:19pt;line-height:1}
+#sheet .s-brand small{display:block;font-family:var(--sans);font-size:8pt;color:#6C6759;margin-top:3mm;letter-spacing:.02em}
+#sheet .s-logo{max-height:16mm;max-width:48mm;margin-bottom:4mm;display:block}
+#sheet .s-title{font-family:var(--mono);font-size:9pt;letter-spacing:.18em;text-transform:uppercase;color:#6C6759;text-align:right}
+#sheet .s-num{font-family:var(--mono);font-size:13pt;margin-top:2mm;text-align:right}
+#sheet .s-meta{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin:8mm 0}
+#sheet .s-label{font-family:var(--mono);font-size:7pt;letter-spacing:.14em;text-transform:uppercase;color:#6C6759;margin-bottom:2mm}
+#sheet .s-party{font-size:9.5pt;line-height:1.5}
+#sheet .s-party strong{font-size:11pt}
+#sheet table{width:100%;border-collapse:collapse;margin-top:4mm}
+#sheet th{font-family:var(--mono);font-size:7pt;letter-spacing:.1em;text-transform:uppercase;color:#6C6759;text-align:left;font-weight:400;padding:0 0 2mm;border-bottom:.6pt solid #BEB7A3}
+#sheet th.num,#sheet td.num{text-align:right}
+#sheet td{padding:2.6mm 0;border-bottom:.3pt solid #E2DCCB;font-size:9.5pt;vertical-align:top}
+#sheet .s-totals{margin-top:6mm;margin-left:auto;width:72mm}
+#sheet .s-totals div{display:flex;justify-content:space-between;padding:1.4mm 0;font-size:9.5pt}
+#sheet .s-totals .grand{border-top:.8pt solid #14140F;margin-top:1.5mm;padding-top:2.5mm;font-size:12pt;font-family:var(--mono)}
+#sheet .s-foot{margin-top:12mm;padding-top:4mm;border-top:.4pt solid #D6D0BF;font-size:7.5pt;color:#6C6759;display:grid;gap:1.5mm}
+#sheet .s-paid{position:absolute;right:16mm;top:60mm;font-family:var(--mono);font-size:9pt;letter-spacing:.2em;text-transform:uppercase;color:#1B4A3B;border:1.5pt solid #1B4A3B;padding:2mm 4mm;transform:rotate(-6deg)}
+
+@media print{
+  @page{size:A4;margin:0}
+  .top,.app,footer,.no-print{display:none!important}
+  body{background:#fff}
+  #sheet{position:static;left:0;width:auto;min-height:auto;margin:0;padding:18mm 16mm;box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top no-print">
+  <a class="brand" href="/"><b>Seinely</b><span>Factures</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app no-print">
+
+  <!-- ============ LISTE ============ -->
+  <section class="view" id="view-list">
+    <div class="head-row">
+      <div>
+        <h1 class="page-title">Factures</h1>
+        <p class="page-sub">Crée, envoie, encaisse. Les montants se calculent tout seuls, et l'impression sort une facture propre.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn ghost" id="btnSettings">Réglages</button>
+        <button class="btn" id="btnNew">Nouvelle facture</button>
+      </div>
+    </div>
+
+    <div class="summary" id="summary"></div>
+
+    <div class="list-wrap" id="listWrap" hidden>
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Client</th>
+            <th scope="col">Date</th>
+            <th scope="col">Échéance</th>
+            <th scope="col" class="num">Total TTC</th>
+            <th scope="col">Statut</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody id="listBody"></tbody>
+      </table>
+    </div>
+
+    <div class="empty" id="listEmpty">
+      <h2>Aucune facture pour l'instant.</h2>
+      <p>Deux minutes pour la première : ton nom, un client, trois lignes. Le numéro, la TVA et les totaux suivent.</p>
+      <div class="toolbar" style="justify-content:center">
+        <button class="btn" id="btnNew2">Créer une facture</button>
+        <button class="btn ghost" id="btnSample">Charger un exemple</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ÉDITEUR ============ -->
+  <section class="view" id="view-edit" hidden>
+    <div class="head-row">
+      <div>
+        <h1 class="page-title" id="editTitle">Nouvelle facture</h1>
+        <p class="page-sub" id="editSub">Le numéro et la date sont proposés automatiquement.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn ghost" id="btnBack">← Retour</button>
+        <button class="btn ghost" id="btnDelete" hidden>Supprimer</button>
+        <button class="btn" id="btnSave">Enregistrer</button>
+      </div>
+    </div>
+
+    <div class="editor">
+      <div class="sheet-pane">
+        <div class="section-title">Client</div>
+        <div class="grid2">
+          <div class="field"><label for="cName">Nom ou société</label><input id="cName" type="text" autocomplete="off" placeholder="Atelier Marceau"></div>
+          <div class="field"><label for="cEmail">E-mail</label><input id="cEmail" type="email" autocomplete="off" placeholder="compta@atelier.fr"></div>
+        </div>
+        <div class="field"><label for="cAddr">Adresse</label><input id="cAddr" type="text" autocomplete="off" placeholder="12 rue des Lilas"></div>
+        <div class="grid2">
+          <div class="field"><label for="cZip">Code postal</label><input id="cZip" type="text" autocomplete="off" placeholder="75011"></div>
+          <div class="field"><label for="cCity">Ville</label><input id="cCity" type="text" autocomplete="off" placeholder="Paris"></div>
+        </div>
+
+        <div class="section-title">Facture</div>
+        <div class="grid3">
+          <div class="field"><label for="fNumber">Numéro</label><input id="fNumber" type="text"></div>
+          <div class="field"><label for="fDate">Date</label><input id="fDate" type="date"></div>
+          <div class="field"><label for="fDue">Échéance</label><input id="fDue" type="date"></div>
+        </div>
+
+        <div class="section-title">Lignes</div>
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="num">Qté</th>
+              <th class="num">Prix unitaire HT</th>
+              <th class="num">TVA</th>
+              <th class="num">Total HT</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="linesBody"></tbody>
+        </table>
+        <div class="line-actions"><button class="btn ghost sm" id="btnAddLine">+ Ajouter une ligne</button></div>
+
+        <div class="grid2" style="margin-top:18px">
+          <div class="field"><label for="fDiscount">Remise (%)</label><input id="fDiscount" type="number" min="0" max="100" step="0.5" value="0"></div>
+          <div class="field"><label for="fPaid">Payée le (facultatif)</label><input id="fPaid" type="date"></div>
+        </div>
+        <div class="field"><label for="fNotes">Note sur la facture</label><textarea id="fNotes" rows="2" placeholder="Merci de votre confiance."></textarea></div>
+
+        <div class="totals" id="totals"></div>
+      </div>
+
+      <aside class="side-pane">
+        <div class="card-note">
+          <b>Impression / PDF.</b> « Imprimer » ouvre l'aperçu du navigateur : choisis « Enregistrer au format PDF » pour obtenir le fichier. La mise en page est déjà au format A4.
+        </div>
+        <button class="btn block" id="btnPrint">Imprimer / PDF</button>
+        <button class="btn ghost block" id="btnDuplicate">Dupliquer cette facture</button>
+        <div class="card-note" id="statusNote">Statut : <b>brouillon</b>.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ RÉGLAGES ============ -->
+  <section class="view" id="view-settings" hidden>
+    <div class="head-row">
+      <div>
+        <h1 class="page-title">Réglages</h1>
+        <p class="page-sub">Tes informations d'émetteur. Elles restent sur cet appareil et se retrouvent sur chaque facture.</p>
+      </div>
+      <div class="toolbar"><button class="btn ghost" id="btnBack2">← Retour</button></div>
+    </div>
+
+    <div class="editor">
+      <div class="sheet-pane">
+        <div class="section-title">Émetteur</div>
+        <div class="grid2">
+          <div class="field"><label for="sName">Nom ou société</label><input id="sName" type="text" placeholder="Seinely"></div>
+          <div class="field"><label for="sLegal">Forme juridique</label><input id="sLegal" type="text" placeholder="SASU au capital de 1 000 €"></div>
+        </div>
+        <div class="field"><label for="sAddr">Adresse</label><input id="sAddr" type="text" placeholder="4 rue du Bac"></div>
+        <div class="grid3">
+          <div class="field"><label for="sZip">Code postal</label><input id="sZip" type="text" placeholder="75007"></div>
+          <div class="field"><label for="sCity">Ville</label><input id="sCity" type="text" placeholder="Paris"></div>
+          <div class="field"><label for="sCountry">Pays</label><input id="sCountry" type="text" value="France"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sEmail">E-mail</label><input id="sEmail" type="email" placeholder="contact@seinely.com"></div>
+          <div class="field"><label for="sPhone">Téléphone</label><input id="sPhone" type="text" placeholder="+33 6 00 00 00 00"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sSiret">SIRET</label><input id="sSiret" type="text" placeholder="000 000 000 00000"></div>
+          <div class="field"><label for="sVat">N° TVA intracom.</label><input id="sVat" type="text" placeholder="FR00000000000"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sIban">IBAN</label><input id="sIban" type="text" placeholder="FR76 0000 0000 0000 0000 0000 000"></div>
+          <div class="field"><label for="sVatDefault">TVA par défaut (%)</label><input id="sVatDefault" type="number" min="0" max="30" step="0.1" value="20"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sTerms">Délai de paiement</label><input id="sTerms" type="text" value="Paiement à 30 jours"></div>
+          <div class="field"><label for="sPrefix">Préfixe des numéros</label><input id="sPrefix" type="text" value="F"></div>
+        </div>
+        <div class="field"><label for="sFooter">Mention de pied de page</label><textarea id="sFooter" rows="2">TVA non applicable, art. 293 B du CGI.</textarea></div>
+        <div class="field">
+          <label for="sLogo">Logo (PNG ou JPG, stocké sur cet appareil)</label>
+          <input id="sLogo" type="file" accept="image/png,image/jpeg,image/svg+xml">
+        </div>
+        <div id="logoPreview" style="margin-top:8px"></div>
+      </div>
+
+      <aside class="side-pane">
+        <button class="btn block" id="btnSaveSettings">Enregistrer les réglages</button>
+        <button class="btn ghost block" id="btnExportAll">Exporter tout (JSON)</button>
+        <button class="btn ghost block" id="btnImportAll">Importer un fichier</button>
+        <div class="card-note">Tes factures vivent dans le stockage de ce navigateur. Vider les données du site les efface : exporte régulièrement.</div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgDelete">
+  <div class="dlg-hd"><h2>Supprimer cette facture ?</h2></div>
+  <div class="dlg-bd"><p>C'est définitif. Le numéro ne sera pas réutilisé.</p></div>
+  <div class="dlg-ft">
+    <button class="btn ghost" value="cancel" id="delNo">Annuler</button>
+    <button class="btn danger" id="delYes">Supprimer</button>
+  </div>
+</dialog>
+
+<!-- feuille imprimable -->
+<article id="sheet" aria-hidden="true"></article>
+
+<script src="/assets/tool.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+
+const db = S.store('seinely.factures');
+const state = db.get() || { v: 1, settings: {}, invoices: [], seq: { year: new Date().getFullYear(), n: 0 } };
+if (!state.invoices) state.invoices = [];
+if (!state.seq) state.seq = { year: new Date().getFullYear(), n: 0 };
+const $ = s => document.querySelector(s);
+const settings = () => Object.assign({
+  name: '', legal: '', addr: '', zip: '', city: '', country: 'France', email: '', phone: '',
+  siret: '', vat: '', iban: '', vatDefault: 20, terms: 'Paiement à 30 jours', prefix: 'F',
+  footer: 'TVA non applicable, art. 293 B du CGI.', logo: ''
+}, state.settings || {});
+
+let current = null;      // facture en cours d'édition (copie)
+let deletingId = null;
+
+/* ---------- calculs ---------- */
+function totals(inv) {
+  const lines = (inv.lines || []).filter(l => l.desc || l.qty || l.price);
+  const ht = lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
+  const disc = S.clamp(Number(inv.discount) || 0, 0, 100) / 100;
+  const byRate = {};
+  lines.forEach(l => {
+    const r = Number(l.vat) || 0;
+    byRate[r] = (byRate[r] || 0) + (Number(l.qty) || 0) * (Number(l.price) || 0);
+  });
+  let tva = 0;
+  const rates = Object.keys(byRate).map(Number).sort((a, b) => a - b).map(r => {
+    const base = byRate[r] * (1 - disc);
+    const amount = base * r / 100;
+    tva += amount;
+    return { rate: r, base, amount };
+  });
+  const netHT = ht * (1 - disc);
+  return { ht, discount: ht - netHT, netHT, tva, ttc: netHT + tva, rates, lines };
+}
+
+function statusOf(inv) {
+  if (inv.paid) return 'payee';
+  const due = inv.due ? new Date(inv.due) : null;
+  if (due && due < new Date(new Date().toDateString())) return 'retard';
+  return inv.sent ? 'envoyee' : 'brouillon';
+}
+const STATUS = {
+  brouillon: ['Brouillon', ''],
+  envoyee: ['Envoyée', 'pine'],
+  payee: ['Payée', 'ok'],
+  retard: ['En retard', 'bad']
+};
+const pill = st => { const [label, cls] = STATUS[st]; return `<span class="pill ${cls}">${label}</span>`; };
+
+function nextNumber() {
+  const y = new Date().getFullYear();
+  if (state.seq.year !== y) { state.seq = { year: y, n: 0 }; }
+  const s = settings();
+  const used = new Set(state.invoices.map(i => i.number));
+  let n = state.seq.n;
+  let candidate;
+  do { n++; candidate = `${s.prefix || 'F'}-${y}-${String(n).padStart(3, '0')}`; } while (used.has(candidate));
+  state.seq.n = n;
+  return candidate;
+}
+
+function blankInvoice() {
+  const s = settings();
+  const today = new Date();
+  const due = new Date(today.getTime() + 30 * 864e5);
+  return {
+    id: S.uid(),
+    number: nextNumber(),
+    date: S.today(),
+    due: due.toISOString().slice(0, 10),
+    client: { name: '', email: '', addr: '', zip: '', city: '' },
+    lines: [{ desc: '', qty: 1, price: 0, vat: Number(s.vatDefault) || 20 }],
+    discount: 0,
+    paid: '',
+    sent: false,
+    notes: '',
+    status: 'brouillon'
+  };
+}
+
+/* ---------- liste ---------- */
+function renderList() {
+  const s = settings();
+  const inv = state.invoices.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.number.localeCompare(a.number));
+  const t = inv.map(i => ({ i, t: totals(i), st: statusOf(i) }));
+  const sum = (f) => t.reduce((a, x) => a + f(x), 0);
+  const paid = sum(x => x.st === 'payee' ? x.t.ttc : 0);
+  const waiting = sum(x => x.st === 'envoyee' || x.st === 'retard' ? x.t.ttc : 0);
+  const late = sum(x => x.st === 'retard' ? x.t.ttc : 0);
+  const draft = sum(x => x.st === 'brouillon' ? x.t.ttc : 0);
+
+  $('#summary').innerHTML = [
+    ['Encaissé', paid, 'pos'],
+    ['En attente', waiting, ''],
+    ['En retard', late, late > 0 ? 'neg' : ''],
+    ['Brouillons', draft, '']
+  ].map(([k, v, cls]) => `<div><div class="k">${k}</div><div class="v ${cls}">${S.money(v)}</div></div>`).join('');
+
+  const has = inv.length > 0;
+  $('#listWrap').hidden = !has;
+  $('#listEmpty').hidden = has;
+
+  $('#listBody').innerHTML = t.map(({ i, t, st }) => `
+    <tr class="rowlink" data-open="${i.id}">
+      <td>${S.esc(i.number)}</td>
+      <td>${S.esc(i.client.name || '—')}</td>
+      <td>${S.date(i.date)}</td>
+      <td>${S.date(i.due)}</td>
+      <td class="num amount">${S.money(t.ttc)}</td>
+      <td>${pill(st)}</td>
+      <td style="white-space:nowrap;text-align:right">
+        <button class="iconbtn btn-xs" data-dup="${i.id}" title="Dupliquer" aria-label="Dupliquer">⧉</button>
+        <button class="iconbtn btn-xs" data-del="${i.id}" title="Supprimer" aria-label="Supprimer">✕</button>
+      </td>
+    </tr>`).join('');
+}
+
+/* ---------- éditeur ---------- */
+function show(view) {
+  ['list', 'edit', 'settings'].forEach(v => { $('#view-' + v).hidden = v !== view; });
+  window.scrollTo({ top: 0 });
+}
+
+function openEditor(inv) {
+  current = JSON.parse(JSON.stringify(inv));
+  $('#editTitle').textContent = current.number;
+  $('#editSub').textContent = current.client.name ? `Pour ${current.client.name}` : 'Complète le client, ajoute les lignes, c\u2019est prêt.';
+  $('#btnDelete').hidden = !state.invoices.some(i => i.id === current.id);
+  const c = current.client;
+  $('#cName').value = c.name || ''; $('#cEmail').value = c.email || '';
+  $('#cAddr').value = c.addr || ''; $('#cZip').value = c.zip || ''; $('#cCity').value = c.city || '';
+  $('#fNumber').value = current.number; $('#fDate').value = current.date; $('#fDue').value = current.due;
+  $('#fDiscount').value = current.discount || 0; $('#fPaid').value = current.paid || '';
+  $('#fNotes').value = current.notes || '';
+  renderLines(); renderTotals(); updateStatusNote(); renderSheet(current); show('edit');
+}
+
+function renderLines() {
+  const body = $('#linesBody');
+  body.innerHTML = current.lines.map((l, idx) => `
+    <tr data-line="${idx}">
+      <td class="l-desc"><input type="text" data-f="desc" value="${S.esc(l.desc)}" placeholder="Prestation…" aria-label="Description ligne ${idx + 1}"></td>
+      <td class="l-qty"><input type="number" data-f="qty" value="${l.qty}" min="0" step="0.5" aria-label="Quantité ligne ${idx + 1}"></td>
+      <td class="l-price"><input type="number" data-f="price" value="${l.price}" min="0" step="0.01" aria-label="Prix unitaire ligne ${idx + 1}"></td>
+      <td class="l-vat"><select data-f="vat" aria-label="TVA ligne ${idx + 1}">
+        ${[0, 5.5, 10, 20].map(r => `<option value="${r}"${Number(l.vat) === r ? ' selected' : ''}>${r.toString().replace('.', ',')} %</option>`).join('')}
+      </select></td>
+      <td class="num line-total">${S.money((Number(l.qty) || 0) * (Number(l.price) || 0))}</td>
+      <td style="text-align:right"><button class="iconbtn del" data-rm="${idx}" title="Supprimer la ligne" aria-label="Supprimer la ligne">✕</button></td>
+    </tr>`).join('');
+}
+
+function renderTotals() {
+  const t = totals(current);
+  const rows = [
+    `<div><span class="muted">Sous-total HT</span><span class="amount">${S.money(t.ht)}</span></div>`
+  ];
+  if (t.discount > 0) rows.push(`<div><span class="muted">Remise ${S.num(current.discount, 2)} %</span><span class="amount">−${S.money(t.discount)}</span></div>`);
+  t.rates.forEach(r => rows.push(`<div><span class="muted">TVA ${r.rate.toString().replace('.', ',')} %</span><span class="amount">${S.money(r.amount)}</span></div>`));
+  rows.push(`<div class="grand"><span>Total TTC</span><span class="amount">${S.money(t.ttc)}</span></div>`);
+  $('#totals').innerHTML = rows.join('');
+}
+
+const scheduleSheet = S.debounce(() => { if (current) renderSheet(current); }, 350);
+
+function updateStatusNote() {
+  const node = $('#statusNote');
+  const st = statusOf(current);
+  node.innerHTML = `Statut : <b>${STATUS[st][0].toLowerCase()}</b>${current.paid ? ` — payée le ${S.date(current.paid)}` : ''}.`;
+}
+
+function collect() {
+  current.client = {
+    name: $('#cName').value.trim(), email: $('#cEmail').value.trim(),
+    addr: $('#cAddr').value.trim(), zip: $('#cZip').value.trim(), city: $('#cCity').value.trim()
+  };
+  current.number = $('#fNumber').value.trim() || current.number;
+  current.date = $('#fDate').value;
+  current.due = $('#fDue').value;
+  current.discount = S.clamp(Number($('#fDiscount').value) || 0, 0, 100);
+  current.paid = $('#fPaid').value;
+  current.notes = $('#fNotes').value;
+  current.lines = current.lines.filter(l => (l.desc || '').trim() || Number(l.qty) > 0 || Number(l.price) > 0);
+  if (!current.lines.length) current.lines = [{ desc: '', qty: 1, price: 0, vat: Number(settings().vatDefault) || 20 }];
+  current.sent = current.sent || false;
+}
+
+function save() {
+  collect();
+  const i = state.invoices.findIndex(x => x.id === current.id);
+  if (i >= 0) state.invoices[i] = JSON.parse(JSON.stringify(current));
+  else state.invoices.push(JSON.parse(JSON.stringify(current)));
+  db.set(state);
+  S.toast('Facture enregistrée');
+  renderList(); show('list');
+}
+
+/* ---------- feuille ---------- */
+function renderSheet(inv) {
+  const s = settings();
+  const t = totals(inv);
+  const c = inv.client || {};
+  const addr = [s.addr, [s.zip, s.city].filter(Boolean).join(' '), s.country].filter(Boolean).map(S.esc).join('<br>');
+  const cAddr = [c.addr, [c.zip, c.city].filter(Boolean).join(' ')].filter(Boolean).map(S.esc).join('<br>');
+  const st = statusOf(inv);
+
+  const rows = t.lines.map(l => {
+    const q = Number(l.qty) || 0, p = Number(l.price) || 0;
+    return `<tr>
+      <td>${S.esc(l.desc || '—')}</td>
+      <td class="num">${S.num(q, q % 1 ? 2 : 0)}</td>
+      <td class="num">${S.money(p)}</td>
+      <td class="num">${(Number(l.vat) || 0).toString().replace('.', ',')} %</td>
+      <td class="num">${S.money(q * p)}</td>
+    </tr>`;
+  }).join('');
+
+  const totRows = [`<div><span>Sous-total HT</span><span>${S.money(t.ht)}</span></div>`];
+  if (t.discount > 0) totRows.push(`<div><span>Remise ${S.num(inv.discount, 2)} %</span><span>−${S.money(t.discount)}</span></div>`);
+  t.rates.forEach(r => totRows.push(`<div><span>TVA ${r.rate.toString().replace('.', ',')} %</span><span>${S.money(r.amount)}</span></div>`));
+  totRows.push(`<div class="grand"><span>Total TTC</span><span>${S.money(t.ttc)}</span></div>`);
+
+  $('#sheet').innerHTML = `
+    <div class="s-head">
+      <div>
+        ${s.logo ? `<img class="s-logo" src="${s.logo}" alt="">` : ''}
+        <div class="s-brand">${S.esc(s.name || 'Ton studio')}<small>${S.esc(s.legal || '')}${s.legal ? '<br>' : ''}${addr}</small></div>
+      </div>
+      <div>
+        <div class="s-title">Facture</div>
+        <div class="s-num">${S.esc(inv.number)}</div>
+      </div>
+    </div>
+
+    <div class="s-meta">
+      <div>
+        <div class="s-label">Facturé à</div>
+        <div class="s-party"><strong>${S.esc(c.name || '—')}</strong><br>${cAddr}${c.email ? '<br>' + S.esc(c.email) : ''}</div>
+      </div>
+      <div>
+        <div class="s-label">Dates</div>
+        <div class="s-party">Émise le ${S.date(inv.date)}<br>Échéance ${S.date(inv.due)}</div>
+        <div class="s-label" style="margin-top:5mm">Références</div>
+        <div class="s-party">${s.siret ? 'SIRET ' + S.esc(s.siret) : ''}${s.vat ? '<br>TVA ' + S.esc(s.vat) : ''}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th>Description</th><th class="num">Qté</th><th class="num">P.U. HT</th><th class="num">TVA</th><th class="num">Total HT</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+
+    <div class="s-totals">${totRows.join('')}</div>
+
+    ${st === 'payee' ? '<div class="s-paid">Payée</div>' : ''}
+
+    <div class="s-foot">
+      ${inv.notes ? `<div>${S.esc(inv.notes)}</div>` : ''}
+      <div>${S.esc(s.terms || '')}${s.iban ? ' · IBAN ' + S.esc(s.iban) : ''}</div>
+      <div>${S.esc(s.footer || '')}</div>
+    </div>`;
+}
+
+/* ---------- réglages ---------- */
+function fillSettings() {
+  const s = settings();
+  const map = { sName: 'name', sLegal: 'legal', sAddr: 'addr', sZip: 'zip', sCity: 'city', sCountry: 'country',
+    sEmail: 'email', sPhone: 'phone', sSiret: 'siret', sVat: 'vat', sIban: 'iban', sTerms: 'terms',
+    sPrefix: 'prefix', sFooter: 'footer' };
+  Object.entries(map).forEach(([id, k]) => { $('#' + id).value = s[k] || ''; });
+  $('#sVatDefault').value = s.vatDefault != null ? s.vatDefault : 20;
+  $('#logoPreview').innerHTML = s.logo ? `<img src="${s.logo}" alt="logo actuel" style="max-height:60px;border:1px solid var(--line);padding:6px;background:#fff">` : '<span class="hint">Aucun logo.</span>';
+}
+
+function saveSettings() {
+  const s = settings();
+  s.name = $('#sName').value.trim(); s.legal = $('#sLegal').value.trim();
+  s.addr = $('#sAddr').value.trim(); s.zip = $('#sZip').value.trim();
+  s.city = $('#sCity').value.trim(); s.country = $('#sCountry').value.trim();
+  s.email = $('#sEmail').value.trim(); s.phone = $('#sPhone').value.trim();
+  s.siret = $('#sSiret').value.trim(); s.vat = $('#sVat').value.trim();
+  s.iban = $('#sIban').value.trim();
+  s.vatDefault = S.clamp(Number($('#sVatDefault').value) || 0, 0, 30);
+  s.terms = $('#sTerms').value.trim(); s.prefix = $('#sPrefix').value.trim() || 'F';
+  s.footer = $('#sFooter').value.trim();
+  state.settings = s; db.set(state);
+  S.toast('Réglages enregistrés'); renderList(); show('list');
+}
+
+/* ---------- exemples ---------- */
+function sample() {
+  const s = settings();
+  const inv = blankInvoice();
+  inv.client = { name: 'Atelier Marceau', email: 'compta@atelier-marceau.fr', addr: '12 rue des Lilas', zip: '75011', city: 'Paris' };
+  inv.lines = [
+    { desc: 'Identité visuelle — piste 1', qty: 1, price: 1200, vat: 20 },
+    { desc: 'Déclinaisons web (5 écrans)', qty: 5, price: 180, vat: 20 },
+    { desc: 'Séance photo produit', qty: 1, price: 450, vat: 20 }
+  ];
+  inv.notes = 'Merci de votre confiance.';
+  inv.sent = true;
+  state.invoices.push(inv);
+  db.set(state); renderList();
+}
+
+/* ---------- événements ---------- */
+$('#btnNew').onclick = $('#btnNew2').onclick = () => openEditor(blankInvoice());
+$('#btnSample').onclick = sample;
+$('#btnBack').onclick = () => { renderList(); show('list'); };
+$('#btnBack2').onclick = () => show('list');
+$('#btnSettings').onclick = () => { fillSettings(); show('settings'); };
+$('#btnSaveSettings').onclick = saveSettings;
+$('#btnSave').onclick = save;
+
+$('#btnAddLine').onclick = () => {
+  collect();
+  current.lines.push({ desc: '', qty: 1, price: 0, vat: Number(settings().vatDefault) || 20 });
+  renderLines(); renderTotals();
+  const inputs = document.querySelectorAll('#linesBody tr:last-child input');
+  if (inputs[0]) inputs[0].focus();
+};
+
+$('#linesBody').addEventListener('input', e => {
+  const tr = e.target.closest('[data-line]'); if (!tr) return;
+  const idx = Number(tr.dataset.line); const f = e.target.dataset.f;
+  if (!f || !current.lines[idx]) return;
+  current.lines[idx][f] = e.target.type === 'number' ? Number(e.target.value) : e.target.value;
+  tr.querySelector('.line-total').textContent = S.money((Number(current.lines[idx].qty) || 0) * (Number(current.lines[idx].price) || 0));
+  renderTotals(); scheduleSheet();
+});
+$('#linesBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  const idx = Number(b.dataset.rm);
+  collect();
+  current.lines.splice(idx, 1);
+  if (!current.lines.length) current.lines.push({ desc: '', qty: 1, price: 0, vat: Number(settings().vatDefault) || 20 });
+  renderLines(); renderTotals();
+});
+$('#fDiscount').addEventListener('input', () => { collect(); renderTotals(); scheduleSheet(); });
+$('#fPaid').addEventListener('change', () => { collect(); updateStatusNote(); });
+
+$('#btnPrint').onclick = () => { collect(); renderSheet(current); setTimeout(() => window.print(), 60); };
+
+$('#btnDuplicate').onclick = () => {
+  collect();
+  const copy = JSON.parse(JSON.stringify(current));
+  copy.id = S.uid(); copy.number = nextNumber(); copy.paid = ''; copy.sent = false;
+  copy.date = S.today();
+  state.invoices.push(copy); db.set(state); renderList();
+  S.toast('Copie créée : ' + copy.number);
+  openEditor(copy);
+};
+
+$('#btnDelete').onclick = () => { deletingId = current.id; $('#dlgDelete').showModal(); };
+$('#delNo').onclick = () => $('#dlgDelete').close();
+$('#delYes').onclick = () => {
+  state.invoices = state.invoices.filter(i => i.id !== deletingId);
+  db.set(state); $('#dlgDelete').close(); renderList(); show('list'); S.toast('Facture supprimée');
+};
+
+$('#listBody').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  const dup = e.target.closest('[data-dup]');
+  const open = e.target.closest('[data-open]');
+  if (del) {
+    e.stopPropagation(); deletingId = del.dataset.del;
+    state.invoices = state.invoices.filter(i => i.id !== deletingId);
+    db.set(state); renderList(); S.toast('Facture supprimée'); return;
+  }
+  if (dup) {
+    e.stopPropagation();
+    const inv = state.invoices.find(i => i.id === dup.dataset.dup);
+    const copy = JSON.parse(JSON.stringify(inv));
+    copy.id = S.uid(); copy.number = nextNumber(); copy.paid = ''; copy.sent = false; copy.date = S.today();
+    state.invoices.push(copy); db.set(state); renderList(); S.toast('Copie créée : ' + copy.number); return;
+  }
+  if (open) {
+    const inv = state.invoices.find(i => i.id === open.dataset.open);
+    if (inv) openEditor(inv);
+  }
+});
+
+$('#sLogo').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (f.size > 400 * 1024) { S.toast('Logo trop lourd (400 ko max)'); e.target.value = ''; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    const s = settings(); s.logo = r.result; state.settings = s; db.set(state);
+    $('#logoPreview').innerHTML = `<img src="${r.result}" alt="logo" style="max-height:60px;border:1px solid var(--line);padding:6px;background:#fff">`;
+    S.toast('Logo enregistré');
+  };
+  r.readAsDataURL(f);
+});
+
+$('#btnExportAll').onclick = () => S.exportJSON(state, `seinely-factures-${S.today()}.json`);
+$('#btnImportAll').onclick = async () => {
+  const data = await S.importJSON();
+  if (!data || !data.invoices) { S.toast('Fichier non reconnu'); return; }
+  state.invoices = data.invoices; state.settings = data.settings || state.settings; state.seq = data.seq || state.seq;
+  db.set(state); renderList(); fillSettings(); S.toast(`${data.invoices.length} factures importées`);
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#view-edit').hidden) { renderList(); show('list'); }
+});
+
+renderList(); show('list');
+});
+</script>
+</body>
+</html>

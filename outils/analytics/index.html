@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tableau de bord — Seinely</title>
+<meta name="description" content="Tes métriques au même endroit : importe tes exports, compare les périodes, sans connecteur ni compte.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 64px}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.head-row .page-title{flex:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+.range{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden}
+.range button{background:var(--card);border:0;border-right:1px solid var(--line);padding:7px 12px;font-family:var(--mono);font-size:.7rem;letter-spacing:.04em;cursor:pointer;color:var(--muted)}
+.range button:last-child{border-right:0}
+.range button[aria-pressed=true]{background:var(--pine);color:#F6F3EA}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden}
+.kpi .name{font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-family:var(--mono);font-size:1.55rem;font-variant-numeric:tabular-nums;margin-top:6px;line-height:1.1}
+.kpi .d{font-family:var(--mono);font-size:.7rem;margin-top:4px}
+.kpi .d.up{color:var(--ok)}
+.kpi .d.down{color:var(--clay)}
+.kpi .d.flat{color:var(--muted)}
+.kpi svg{position:absolute;right:0;bottom:0;width:96px;height:38px;opacity:.5}
+
+.chart-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.chart-hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.chart-hd h2{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);font-weight:400}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.legend button{background:none;border:1px solid var(--line);border-radius:20px;padding:3px 9px;font-family:var(--mono);font-size:.64rem;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.legend button .sw{width:7px;height:7px;border-radius:50%;background:currentColor}
+.legend button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart text{font-family:var(--mono);font-size:9px;fill:var(--muted)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .zero{stroke:var(--line-strong)}
+
+.list-wrap{border:1px solid var(--line);background:var(--card);border-radius:var(--radius);overflow:auto;max-height:60vh}
+.list-wrap .table th{background:var(--card)}
+.field{display:grid;gap:5px;margin-bottom:12px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.drop{border:1px dashed var(--line-strong);background:var(--paper-soft);border-radius:var(--radius);padding:34px 20px;text-align:center}
+.drop.over{border-color:var(--pine);background:var(--pine-wash)}
+.drop h2{font-family:var(--serif);font-weight:400;font-size:1.5rem;margin-bottom:6px}
+.drop p{color:var(--ink-soft);font-size:.86rem;max-width:48ch;margin:0 auto 16px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.panel-box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel-box h3{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:400;margin-bottom:12px}
+pre.sample{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px;font-family:var(--mono);font-size:.72rem;overflow:auto;margin:0;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Tableau de bord</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+  <div class="head-row">
+    <div>
+      <h1 class="page-title" id="pageTitle">Tableau de bord</h1>
+      <p class="page-sub" id="pageSub">Importe tes exports CSV, tout se recalcule ici. Aucun connecteur, aucun compte.</p>
+    </div>
+    <div class="toolbar">
+      <div class="range" id="range" role="group" aria-label="Période">
+        <button data-r="30" aria-pressed="false">30 j</button>
+        <button data-r="90" aria-pressed="true">90 j</button>
+        <button data-r="365" aria-pressed="false">12 mois</button>
+        <button data-r="0" aria-pressed="false">tout</button>
+      </div>
+      <button class="btn ghost" id="btnData">Données</button>
+      <button class="btn" id="btnImport">Importer</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="viewDash">
+    <div class="kpis" id="kpis"></div>
+    <div class="chart-card">
+      <div class="chart-hd">
+        <h2>Évolution</h2>
+        <span class="pill" id="periodPill"></span>
+        <div class="legend" id="legend"></div>
+      </div>
+      <svg class="chart" id="chart" viewBox="0 0 900 300" role="img" aria-label="Courbes des métriques"></svg>
+    </div>
+    <div class="empty" id="dashEmpty" hidden style="margin-top:16px">
+      <h2>Rien à afficher pour l'instant.</h2>
+      <p>Un fichier CSV suffit : une colonne de dates, puis une colonne par métrique. Ou charge un jeu de démonstration pour voir la bête.</p>
+      <div class="toolbar" style="justify-content:center">
+        <button class="btn" id="btnImport2">Importer un CSV</button>
+        <button class="btn ghost" id="btnDemo">Charger une démo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DONNÉES -->
+  <section id="viewData" hidden>
+    <div class="list-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Métrique</th><th scope="col" class="num">Valeur</th><th scope="col"></th></tr></thead>
+        <tbody id="dataBody"></tbody>
+      </table>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <button class="btn plain" id="btnExportCSV">Exporter en CSV</button>
+      <button class="btn plain" id="btnExportJSON">Exporter en JSON</button>
+      <button class="btn plain" id="btnWipe">Tout effacer</button>
+    </div>
+  </section>
+
+  <!-- IMPORT -->
+  <section id="viewImport" hidden>
+    <div class="drop" id="drop">
+      <h2>Dépose un CSV, ou colle-le.</h2>
+      <p>Le fichier doit contenir une colonne de dates (date, jour, day) et au moins une colonne numérique. Les autres colonnes deviennent des métriques.</p>
+      <div class="toolbar" style="justify-content:center">
+        <button class="btn" id="btnPick">Choisir un fichier</button>
+        <button class="btn ghost" id="btnDemo2">Voir un exemple</button>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="panel-box">
+        <h3>Coller du CSV</h3>
+        <textarea id="paste" rows="8" placeholder="date,visites,inscriptions&#10;2026-11-01,1240,38&#10;2026-11-02,1310,44"></textarea>
+        <button class="btn block" id="btnParsePaste" style="margin-top:10px">Importer ce texte</button>
+      </div>
+      <div class="panel-box">
+        <h3>Format attendu</h3>
+        <pre class="sample">date,visites,inscriptions,revenu
+2026-11-01,1240,38,420
+2026-11-02,1310,44,510
+2026-11-03,1180,31,380</pre>
+        <p class="hint">Dates acceptées : AAAA-MM-JJ, JJ/MM/AAAA. Colonnes ignorées : celles qui ne sont pas numériques.</p>
+      </div>
+    </div>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain" class="sr">
+  </section>
+</main>
+
+<script src="/assets/tool.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+const $ = s => document.querySelector(s);
+const db = S.store('seinely.analytics');
+const state = db.get() || { v: 1, metrics: [], points: [] };
+if (!state.metrics) state.metrics = [];
+if (!state.points) state.points = [];
+const save = () => db.set(state);
+
+const PALETTE = ['#1B4A3B', '#9C4A28', '#5B5649', '#2F6353', '#8A8B7F', '#B4A88F'];
+let rangeDays = 90;
+const hidden = new Set();
+
+/* ---------- dates ---------- */
+function parseDate(v) {
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})[.\-](\d{1,2})[.\-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const d = new Date(s);
+  return isNaN(d) ? '' : d.toISOString().slice(0, 10);
+}
+
+const dayMs = 864e5;
+const cutoff = () => rangeDays ? new Date(Date.now() - rangeDays * dayMs).toISOString().slice(0, 10) : '0000-01-01';
+const inRange = p => p.d >= cutoff();
+
+/* ---------- import ---------- */
+function detectMetricName(col) {
+  return col.trim().replace(/^\ufeff/, '').replace(/[_-]+/g, ' ').replace(/^\w/, c => c.toUpperCase());
+}
+
+function importRows(rows, source) {
+  if (!rows.length) { S.toast('Fichier vide'); return 0; }
+  const head = Object.keys(rows[0]);
+  const dateKey = head.find(h => /^(date|jour|day|période|periode)$/i.test(h.trim())) ||
+    head.find(h => rows.slice(0, 5).every(r => parseDate(r[h])));
+  if (!dateKey) { S.toast('Aucune colonne de date reconnue'); return 0; }
+
+  const numeric = head.filter(h => h !== dateKey && rows.some(r => {
+    const v = String(r[h]).replace(/\s/g, '').replace(',', '.');
+    return v !== '' && !isNaN(Number(v));
+  }));
+
+  if (!numeric.length) { S.toast('Aucune colonne numérique'); return 0; }
+
+  numeric.forEach(col => {
+    const name = detectMetricName(col);
+    let m = state.metrics.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!m) { m = { id: S.uid(), name, unit: /€|eur|revenu|ca\b|chiffre/i.test(col) ? '€' : '', color: PALETTE[state.metrics.length % PALETTE.length] }; state.metrics.push(m); }
+    rows.forEach(r => {
+      const d = parseDate(r[dateKey]);
+      const raw = String(r[col]).replace(/\s/g, '').replace(',', '.');
+      if (!d || raw === '' || isNaN(Number(raw))) return;
+      const v = Number(raw);
+      const existing = state.points.find(p => p.m === m.id && p.d === d);
+      if (existing) existing.v = v; else state.points.push({ m: m.id, d, v });
+    });
+  });
+
+  save(); renderAll(); S.toast(`${rows.length} lignes importées${source ? ' · ' + source : ''}`);
+  return rows.length;
+}
+
+function importCSVText(text, source) {
+  return importRows(S.parseCSV(text), source);
+}
+
+/* ---------- agrégats ---------- */
+function seriesFor(metricId) {
+  return state.points.filter(p => p.m === metricId).sort((a, b) => a.d.localeCompare(b.d));
+}
+
+function kpiFor(metric) {
+  const all = seriesFor(metric.id);
+  const pts = all.filter(inRange);
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1].v;
+  const span = rangeDays || 365;
+  const prevFrom = new Date(new Date(cutoff()).getTime() - span * dayMs).toISOString().slice(0, 10);
+  const prev = all.filter(p => p.d >= prevFrom && p.d < cutoff());
+  const prevSum = prev.reduce((a, p) => a + p.v, 0);
+  const curSum = pts.reduce((a, p) => a + p.v, 0);
+  const delta = prevSum ? ((curSum - prevSum) / prevSum) * 100 : null;
+  return { last, curSum, delta, pts };
+}
+
+/* ---------- rendu ---------- */
+function renderKpis() {
+  const cards = state.metrics.map(m => {
+    const k = kpiFor(m);
+    if (!k) return '';
+    const cls = k.delta == null ? 'flat' : k.delta > 0.5 ? 'up' : k.delta < -0.5 ? 'down' : 'flat';
+    const arrow = k.delta == null ? '—' : (k.delta > 0 ? '↑' : k.delta < 0 ? '↓' : '→');
+    const dtxt = k.delta == null ? 'pas de période précédente' : `${arrow} ${Math.abs(k.delta).toFixed(0)} % vs période précédente`;
+    return `<div class="kpi">
+      <div class="name">${S.esc(m.name)}</div>
+      <div class="v">${S.compact(k.last)}${m.unit === '€' ? ' €' : ''}</div>
+      <div class="d ${cls}">${dtxt}</div>
+      ${sparkline(k.pts, m.color || PALETTE[0])}
+    </div>`;
+  }).join('');
+  $('#kpis').innerHTML = cards;
+  $('#dashEmpty').hidden = state.metrics.length > 0 && state.points.length > 0;
+  $('#kpis').hidden = !state.metrics.length;
+}
+
+function sparkline(pts, color) {
+  if (pts.length < 2) return '';
+  const vals = pts.map(p => p.v);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const w = 96, h = 38;
+  const x = i => (i / (pts.length - 1)) * w;
+  const y = v => h - 3 - ((v - min) / (max - min || 1)) * (h - 6);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
+}
+
+function renderChart() {
+  const svg = $('#chart');
+  const visible = state.metrics.filter(m => !hidden.has(m.id));
+  const W = 900, H = 300, padL = 48, padR = 16, padT = 14, padB = 34;
+  $('#periodPill').textContent = rangeDays ? `${rangeDays} derniers jours` : 'tout l\u2019historique';
+
+  if (!visible.length) { svg.innerHTML = ''; return; }
+
+  const allPoints = state.points.filter(inRange);
+  if (!allPoints.length) { svg.innerHTML = '<text x="450" y="150" text-anchor="middle">Aucune donnée sur cette période</text>'; return; }
+
+  const dates = [...new Set(allPoints.map(p => p.d))].sort();
+  const t0 = new Date(dates[0]).getTime(), t1 = new Date(dates[dates.length - 1]).getTime();
+  const span = Math.max(1, t1 - t0);
+  const maxV = Math.max(...allPoints.map(p => p.v), 1);
+  const minV = Math.min(...allPoints.map(p => p.v), 0);
+
+  const X = d => padL + ((new Date(d).getTime() - t0) / span) * (W - padL - padR);
+  const Y = v => H - padB - ((v - minV) / (maxV - minV || 1)) * (H - padT - padB);
+
+  const ticks = 4;
+  let grid = '';
+  for (let i = 0; i <= ticks; i++) {
+    const v = minV + (maxV - minV) * (i / ticks);
+    const y = Y(v);
+    grid += `<line class="grid" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>`;
+    grid += `<text x="${padL - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end">${S.compact(v)}</text>`;
+  }
+  // axe des dates : 4 repères
+  let xlabels = '';
+  for (let i = 0; i <= 3; i++) {
+    const t = t0 + (span * i) / 3;
+    const d = new Date(t).toISOString().slice(0, 10);
+    xlabels += `<text x="${X(d).toFixed(1)}" y="${H - 12}" text-anchor="middle">${S.date(d).replace(/ \d{4}$/, '')}</text>`;
+  }
+
+  const paths = visible.map(m => {
+    const pts = seriesFor(m.id).filter(inRange);
+    if (!pts.length) return '';
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+    const last = pts[pts.length - 1];
+    return `<path d="${d}" fill="none" stroke="${m.color || PALETTE[0]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${X(last.d).toFixed(1)}" cy="${Y(last.v).toFixed(1)}" r="3" fill="${m.color || PALETTE[0]}"/>`;
+  }).join('');
+
+  svg.innerHTML = `${grid}
+    <line class="zero" x1="${padL}" y1="${Y(0).toFixed(1)}" x2="${W - padR}" y2="${Y(0).toFixed(1)}"/>
+    ${paths}${xlabels}`;
+}
+
+function renderLegend() {
+  $('#legend').innerHTML = state.metrics.map(m =>
+    `<button data-m="${m.id}" aria-pressed="${!hidden.has(m.id)}" style="color:${m.color || PALETTE[0]}"><span class="sw"></span>${S.esc(m.name)}</button>`
+  ).join('');
+}
+
+function renderData() {
+  const rows = state.points.slice().sort((a, b) => b.d.localeCompare(a.d)).slice(0, 800);
+  $('#dataBody').innerHTML = rows.map(p => {
+    const m = state.metrics.find(x => x.id === p.m);
+    return `<tr><td>${S.date(p.d)}</td><td>${S.esc(m ? m.name : '—')}</td>
+      <td class="num">${S.num(p.v)}${m && m.unit === '€' ? ' €' : ''}</td>
+      <td style="text-align:right"><button class="iconbtn" data-del="${p.m}|${p.d}" aria-label="Supprimer la valeur">✕</button></td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="muted">Aucune donnée.</td></tr>';
+}
+
+function renderAll() {
+  renderKpis(); renderLegend(); renderChart(); renderData();
+}
+
+function show(view) {
+  ['Dash', 'Data', 'Import'].forEach(v => { $('#view' + v).hidden = v !== view; });
+  $('#pageTitle').textContent = view === 'Data' ? 'Données' : view === 'Import' ? 'Importer' : 'Tableau de bord';
+  $('#btnData').textContent = view === 'Data' ? 'Tableau de bord' : 'Données';
+  window.scrollTo({ top: 0 });
+}
+
+/* ---------- démo ---------- */
+function demo() {
+  const today = new Date();
+  const add = (name, unit, base, trend, noise) => {
+    const m = { id: S.uid(), name, unit, color: PALETTE[state.metrics.length % PALETTE.length] };
+    state.metrics.push(m);
+    for (let i = 179; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * dayMs).toISOString().slice(0, 10);
+      const dow = new Date(d).getDay();
+      const weekend = dow === 0 || dow === 6 ? 0.65 : 1;
+      const v = Math.max(0, Math.round((base + trend * (179 - i) + (Math.random() - 0.5) * noise) * weekend));
+      state.points.push({ m: m.id, d, v });
+    }
+  };
+  add('Visites', '', 900, 6.5, 140);
+  add('Inscriptions', '', 26, 0.28, 8);
+  add('Revenu', '€', 340, 5.2, 90);
+  save(); renderAll(); show('Dash'); S.toast('Jeu de démonstration chargé (180 jours)');
+}
+
+/* ---------- événements ---------- */
+$('#range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  rangeDays = Number(b.dataset.r);
+  [...$('#range').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderAll();
+});
+$('#legend').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.dataset.m;
+  hidden.has(id) ? hidden.delete(id) : hidden.add(id);
+  renderLegend(); renderChart();
+});
+$('#btnData').onclick = () => { const onData = !$('#viewData').hidden; show(onData ? 'Dash' : 'Data'); };
+$('#btnImport').onclick = $('#btnImport2').onclick = () => show('Import');
+$('#btnPick').onclick = () => $('#file').click();
+$('#file').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { importCSVText(String(r.result), f.name); show('Dash'); };
+  r.readAsText(f);
+  e.target.value = '';
+});
+$('#btnParsePaste').onclick = () => {
+  const txt = $('#paste').value.trim();
+  if (!txt) { S.toast('Colle d\u2019abord des lignes CSV'); return; }
+  importCSVText(txt, 'collé'); show('Dash');
+};
+$('#btnDemo').onclick = $('#btnDemo2').onclick = demo;
+$('#btnExportCSV').onclick = () => {
+  const rows = ['date,metrique,valeur'].concat(state.points.map(p => {
+    const m = state.metrics.find(x => x.id === p.m);
+    return `${p.d},"${(m ? m.name : '').replace(/"/g, '""')}",${p.v}`;
+  }));
+  S.download(`seinely-metriques-${S.today()}.csv`, rows.join('\n'));
+};
+$('#btnExportJSON').onclick = () => S.exportJSON(state, `seinely-metriques-${S.today()}.json`);
+$('#btnWipe').onclick = () => {
+  if (!confirm('Effacer toutes les métriques et valeurs ?')) return;
+  state.metrics = []; state.points = []; save(); renderAll(); show('Dash'); S.toast('Données effacées');
+};
+$('#dataBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const [m, d] = b.dataset.del.split('|');
+  state.points = state.points.filter(p => !(p.m === m && p.d === d));
+  save(); renderAll();
+});
+['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
+$('#drop').addEventListener('drop', e => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { importCSVText(String(r.result), f.name); show('Dash'); };
+  r.readAsText(f);
+});
+
+renderAll(); show(state.points.length ? 'Dash' : 'Dash');
+});
+</script>
+</body>
+</html>

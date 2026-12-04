@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notes de réunion — Seinely</title>
+<meta name="description" content="Enregistrer un call, retrouver la transcription, et sortir les décisions et les actions à faire.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 64px;max-width:1100px}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.head-row .page-title{flex:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.view[hidden]{display:none}
+
+.rec-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(16px,2.4vw,24px);margin-bottom:18px}
+.rec-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.rec-time{font-family:var(--mono);font-size:2rem;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.rec-dot{width:10px;height:10px;border-radius:50%;background:var(--line-strong);flex:0 0 auto}
+.rec-on .rec-dot{background:var(--clay);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.btn.rec{background:var(--clay);border-color:var(--clay)}
+.btn.rec:hover:not(:disabled){background:#8A3F22;border-color:#8A3F22}
+
+.field{display:grid;gap:5px;margin-bottom:12px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+textarea{min-height:120px}
+.transcript{min-height:180px;font-family:var(--mono);font-size:.8rem;line-height:1.6}
+
+.list-wrap{border:1px solid var(--line);background:var(--card);border-radius:var(--radius);overflow:auto}
+.list-wrap .table th{background:var(--card)}
+.list-wrap tr.rowlink{cursor:pointer}
+.amount{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.detail-head{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
+.detail-head .meta{font-family:var(--mono);font-size:.7rem;color:var(--muted);letter-spacing:.04em}
+.detail-head h1{font-family:var(--serif);font-weight:400;font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.1}
+.audio-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:16px 0}
+.audio-row audio{flex:1;min-width:220px;height:36px}
+.audio-row .miss{font-size:.8rem;color:var(--muted);font-family:var(--mono);font-size:.7rem}
+
+.block{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px}
+.block-hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.block-hd h2{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--ink-soft)}
+.block-hd .count{font-family:var(--mono);font-size:.66rem;color:var(--muted)}
+.block-hd .grow{flex:1}
+.block-bd{padding:14px 16px}
+.block-bd ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.block-bd li{display:flex;gap:10px;align-items:flex-start;font-size:.88rem;line-height:1.45}
+.block-bd li .idx{font-family:var(--mono);font-size:.7rem;color:var(--muted);padding-top:3px;min-width:16px}
+.block-bd .txt{flex:1}
+.block-bd .txt small{display:block;color:var(--muted);font-size:.74rem;margin-top:2px}
+
+.act{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.act:last-child{border-bottom:0}
+.act input[type=checkbox]{width:16px;height:16px}
+.act .who{font-family:var(--mono);font-size:.7rem;color:var(--muted);white-space:nowrap}
+.act .when{font-family:var(--mono);font-size:.7rem;color:var(--muted);white-space:nowrap}
+.act.done .lbl{text-decoration:line-through;color:var(--muted)}
+
+details summary{cursor:pointer;font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:12px 16px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{border-bottom:1px solid var(--line)}
+details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-height:1.6;max-height:420px;overflow:auto}
+
+.empty h2{font-size:clamp(1.5rem,3vw,2rem)}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-left:2px solid var(--pine);background:var(--pine-wash);border-radius:var(--radius);font-size:.8rem;line-height:1.45;color:var(--ink-soft);margin-bottom:14px}
+.banner b{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Réunions</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+
+  <!-- LISTE -->
+  <section class="view" id="view-list">
+    <div class="head-row">
+      <div>
+        <h1 class="page-title">Réunions</h1>
+        <p class="page-sub">Enregistre, transcris, et sors de chaque call les décisions et les actions — pas un verbatim de plus.</p>
+      </div>
+      <div class="toolbar"><button class="btn" id="btnNew">Nouvelle réunion</button></div>
+    </div>
+
+    <div class="list-wrap" id="listWrap" hidden>
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Date</th><th scope="col">Titre</th><th scope="col">Participants</th>
+          <th scope="col" class="num">Durée</th><th scope="col" class="num">Actions</th><th scope="col"></th>
+        </tr></thead>
+        <tbody id="listBody"></tbody>
+      </table>
+    </div>
+
+    <div class="empty" id="listEmpty">
+      <h2>Pas encore de réunion.</h2>
+      <p>Enregistre le prochain call, ou colle des notes prises à la main : l'outil en sort les décisions et les actions.</p>
+      <div class="toolbar" style="justify-content:center">
+        <button class="btn" id="btnNew2">Nouvelle réunion</button>
+        <button class="btn ghost" id="btnSample">Coller un exemple</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENREGISTREMENT -->
+  <section class="view" id="view-record" hidden>
+    <div class="head-row">
+      <div><h1 class="page-title">Nouvelle réunion</h1></div>
+      <div class="toolbar"><button class="btn ghost" id="btnCancel">Annuler</button></div>
+    </div>
+
+    <div class="banner" id="micBanner" hidden></div>
+
+    <div class="rec-card" id="recCard">
+      <div class="rec-top">
+        <span class="rec-dot"></span>
+        <span class="rec-time" id="recTime">00:00</span>
+        <span class="bar" style="margin-left:auto"><b id="recState">prêt</b></span>
+        <button class="btn rec" id="btnRec">Enregistrer</button>
+        <button class="btn ghost" id="btnStop" hidden>Arrêter</button>
+      </div>
+      <p class="hint" id="recHint">L'audio reste sur cet appareil (stockage du navigateur). L'onglet doit rester ouvert.</p>
+    </div>
+
+    <div class="rec-card">
+      <div class="grid2">
+        <div class="field"><label for="mTitle">Titre</label><input id="mTitle" type="text" placeholder="Point hebdo produit"></div>
+        <div class="field"><label for="mDate">Date</label><input id="mDate" type="date"></div>
+      </div>
+      <div class="field"><label for="mPeople">Participants</label><input id="mPeople" type="text" placeholder="Camille, Nadia, Thomas"></div>
+
+      <div class="field">
+        <label for="mNotes">Notes prises à la main (ou transcription)</label>
+        <textarea id="mNotes" class="transcript" placeholder="Colle ici tes notes, ou utilise la transcription ci-dessous pendant l'enregistrement."></textarea>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn ghost sm" id="btnTranscribe">Démarrer la transcription</button>
+        <span class="hint" id="trHint" style="margin:0"></span>
+      </div>
+    </div>
+
+    <div class="toolbar" style="margin-top:6px">
+      <button class="btn" id="btnSave">Analyser et enregistrer</button>
+    </div>
+  </section>
+
+  <!-- DÉTAIL -->
+  <section class="view" id="view-detail" hidden>
+    <div class="head-row" style="margin-bottom:6px">
+      <div class="toolbar"><button class="btn ghost" id="btnBack">← Retour</button></div>
+      <div class="toolbar" style="margin-left:auto">
+        <button class="btn ghost" id="btnExportMd">Exporter en Markdown</button>
+        <button class="btn ghost" id="btnDelete">Supprimer</button>
+      </div>
+    </div>
+
+    <div class="detail-head">
+      <div style="flex:1;min-width:240px">
+        <h1 id="dTitle">—</h1>
+        <div class="meta" id="dMeta"></div>
+      </div>
+    </div>
+
+    <div class="audio-row" id="audioRow"></div>
+
+    <div class="block">
+      <div class="block-hd"><h2>Résumé</h2><span class="grow"></span><button class="btn plain" id="btnReextract">Réanalyser les notes</button></div>
+      <div class="block-bd"><p id="dSummary" style="font-size:.9rem;line-height:1.6"></p></div>
+    </div>
+
+    <div class="block">
+      <div class="block-hd"><h2>Décisions</h2><span class="count" id="dDecCount"></span></div>
+      <div class="block-bd"><ul id="dDecisions"></ul></div>
+    </div>
+
+    <div class="block">
+      <div class="block-hd"><h2>Actions</h2><span class="count" id="dActCount"></span><span class="grow"></span><button class="btn plain" id="btnAddAct">ajouter</button></div>
+      <div class="block-bd" id="dActions"></div>
+    </div>
+
+    <details class="block" id="notesBlock">
+      <summary>Notes brutes</summary>
+      <div class="body" id="dNotes"></div>
+    </details>
+
+    <details class="block" id="trBlock">
+      <summary>Transcription</summary>
+      <div class="body" id="dTranscript"></div>
+    </details>
+  </section>
+</main>
+
+<script src="/assets/tool.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+const $ = s => document.querySelector(s);
+const db = S.store('seinely.reunions');
+const state = db.get() || { v: 1, meetings: [] };
+if (!state.meetings) state.meetings = [];
+const save = () => db.set(state);
+let current = null;
+
+/* ---------- stockage audio (IndexedDB) ---------- */
+const idb = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('seinely-reunions', 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('audio')) r.result.createObjectStore('audio'); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const tx = async (mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction('audio', mode);
+      const req = fn(t.objectStore('audio'));
+      t.oncomplete = () => res(req && req.result);
+      t.onerror = () => rej(t.error);
+    });
+  };
+  return {
+    put: (k, v) => tx('readwrite', s => s.put(v, k)),
+    get: (k) => tx('readonly', s => s.get(k)),
+    del: (k) => tx('readwrite', s => s.delete(k))
+  };
+})();
+
+/* ---------- vues ---------- */
+const VIEWS = ['list', 'record', 'detail'];
+function show(v) { VIEWS.forEach(x => { $('#view-' + x).hidden = x !== v; }); window.scrollTo({ top: 0 }); }
+
+/* ---------- liste ---------- */
+const fmtDur = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+function renderList() {
+  const list = state.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('#listWrap').hidden = !list.length;
+  $('#listEmpty').hidden = !!list.length;
+  $('#listBody').innerHTML = list.map(m => {
+    const open = (m.actions || []).filter(a => !a.done).length;
+    return `<tr class="rowlink" data-id="${m.id}">
+      <td>${S.date(m.date)}</td>
+      <td>${S.esc(m.title || 'Sans titre')}${m.audio ? ' <span class="pill">audio</span>' : ''}</td>
+      <td>${S.esc(m.people || '—')}</td>
+      <td class="num amount">${m.duration ? fmtDur(m.duration) : '—'}</td>
+      <td class="num amount">${open || '—'}</td>
+      <td style="text-align:right"><button class="iconbtn" data-del="${m.id}" aria-label="Supprimer">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---------- extraction ---------- */
+const DECISION_CUES = [/\bdécision\b/i, /\bon décide\b/i, /\bil est décidé\b/i, /\bon part (?:sur|pour)\b/i, /\bon retient\b/i, /\bon valide\b/i, /\bc'est validé\b/i, /\bon garde\b/i];
+const ACTION_CUES = [/\bil faut\b/i, /\bà faire\b/i, /\baction\s*:/i, /\bje m'occupe\b/i, /\bs'occupe de\b/i, /\bdoit\b/i, /\bdois\b/i, /\bprévoir\b/i, /\benvoyer\b/i, /\brelancer\b/i, /\bpréparer\b/i, /\bcontacter\b/i, /\bTODO\b/i];
+
+function sentences(text) {
+  return text
+    .replace(/\r/g, '')
+    .split(/(?<=[.!?])\s+|\n+|(?<=\.)\s*[-–—]\s*/)
+    .map(s => s.replace(/^[\s\-–—•*]+/, '').trim())
+    .filter(s => s.length > 6);
+}
+
+const VERB = "(?:s'occupe|doit|va\\b|prépare|envoie|relance|contacte|appelle|récupère|finalise)";
+
+function guessOwner(sentence, people) {
+  // 1) « Thomas s'occupe de… », « Nadia doit… », « Camille : … »
+  const m = sentence.match(new RegExp('^([A-ZÉÀÂÎÔÛÇ][\\wéèêëàâäîïôöûüç-]+)\\s*(?::|' + VERB + ')'));
+  if (m) return m[1];
+  // 2) un participant cité juste avant un verbe d'action
+  const names = (people || '').split(/[,;·]/).map(n => n.trim()).filter(Boolean);
+  for (const n of names) {
+    const re = new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+' + VERB, 'i');
+    if (re.test(sentence)) return n;
+  }
+  return '';
+}
+
+const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const WEEKDAYS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+
+function guessDue(sentence, refDate) {
+  const base = refDate ? new Date(refDate) : new Date();
+  const t = sentence.toLowerCase();
+  const m = t.match(/\b(?:le|avant le|d'ici le|pour le)\s+(\d{1,2})(?:er)?(?:\s+(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre))?/);
+  if (m) {
+    const day = parseInt(m[1], 10);
+    let d = new Date(base);
+    if (m[2]) {
+      const mi = MONTHS.indexOf(m[2]);
+      d = new Date(base.getFullYear(), mi, day);
+      if (d < base) d.setFullYear(base.getFullYear() + 1);
+    } else {
+      d.setDate(day);
+      if (d < base) d.setMonth(d.getMonth() + 1);
+    }
+    return d.toISOString().slice(0, 10);
+  }
+  const wd = t.match(/\b(?:d'ici|avant|pour)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
+  if (wd) {
+    const target = WEEKDAYS.indexOf(wd[1]);
+    const d = new Date(base);
+    let diff = (target - d.getDay() + 7) % 7;
+    if (diff === 0) diff = 7;
+    d.setDate(d.getDate() + diff);
+    return d.toISOString().slice(0, 10);
+  }
+  if (/\bdemain\b/.test(t)) { const d = new Date(base); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+  if (/\bcette semaine\b/.test(t)) { const d = new Date(base); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 2)); return d.toISOString().slice(0, 10); }
+  return '';
+}
+
+function analyse(text, people, refDate) {
+  const parts = sentences(text);
+  const decisions = [], actions = [];
+  parts.forEach(s => {
+    const isAction = ACTION_CUES.some(r => r.test(s));
+    const isDecision = DECISION_CUES.some(r => r.test(s));
+    let clean = s.replace(/^(?:décision|action)\s*:\s*/i, '').replace(/^[-–—•*]\s*/, '').trim();
+    clean = clean.charAt(0).toUpperCase() + clean.slice(1);
+    if (isDecision && !isAction) decisions.push({ text: clean });
+    else if (isAction) {
+      const who = guessOwner(clean, people);
+      const due = guessDue(clean, refDate);
+      actions.push({ id: S.uid(), text: clean, owner: who, due, done: false });
+    }
+  });
+  // dédoublonnage simple
+  const uniq = arr => arr.filter((x, i) => arr.findIndex(y => y.text === x.text) === i);
+  return { decisions: uniq(decisions).slice(0, 12), actions: uniq(actions).slice(0, 20) };
+}
+
+function summarize(m) {
+  const dec = (m.decisions || []).length, act = (m.actions || []).length;
+  const open = (m.actions || []).filter(a => !a.done).length;
+  if (!dec && !act) return 'Aucune décision ni action détectée. Ajoute des notes plus explicites (« on décide… », « il faut… ») puis relance l\u2019analyse.';
+  const who = (m.people || '').split(/[,;·]/).map(x => x.trim()).filter(Boolean);
+  return [
+    who.length ? `${who.length} participant${who.length > 1 ? 's' : ''} (${who.join(', ')}).` : '',
+    dec ? `${dec} décision${dec > 1 ? 's' : ''} actée${dec > 1 ? 's' : ''}.` : 'Aucune décision actée.',
+    act ? `${act} action${act > 1 ? 's' : ''} identifiée${act > 1 ? 's' : ''}, ${open} encore ouverte${open > 1 ? 's' : ''}.` : 'Aucune action identifiée.'
+  ].filter(Boolean).join(' ');
+}
+
+/* ---------- enregistrement ---------- */
+let recorder = null, chunks = [], startedAt = 0, timer = null, recognition = null, listening = false, audioBlob = null;
+
+function updateTimer() {
+  const s = Math.floor((Date.now() - startedAt) / 1000);
+  $('#recTime').textContent = fmtDur(s);
+}
+
+async function startRecording() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    banner('Ce navigateur ne permet pas l\u2019enregistrement audio. Tu peux quand même coller tes notes et les analyser.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    chunks = [];
+    recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      audioBlob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      stream.getTracks().forEach(t => t.stop());
+      $('#recState').textContent = 'enregistré · ' + S.bytes(audioBlob.size);
+    };
+    recorder.start(1000);
+    startedAt = Date.now();
+    timer = setInterval(updateTimer, 500);
+    $('#recCard').classList.add('rec-on');
+    $('#recState').textContent = 'en cours';
+    $('#btnRec').disabled = true; $('#btnStop').hidden = false;
+  } catch (e) {
+    banner('Micro refusé ou indisponible (' + (e.name || 'erreur') + '). Tu peux coller tes notes à la main : l\u2019analyse fonctionne pareil.');
+  }
+}
+
+function stopRecording() {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  clearInterval(timer);
+  $('#recCard').classList.remove('rec-on');
+  $('#btnRec').disabled = false; $('#btnStop').hidden = true;
+}
+
+function startRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('#trHint').textContent = 'Transcription indisponible dans ce navigateur (Chrome uniquement).'; return; }
+  if (listening) { recognition.stop(); return; }
+  recognition = new SR();
+  recognition.lang = 'fr-FR';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  let finalText = $('#mNotes').value;
+  recognition.onresult = (ev) => {
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) finalText += (finalText ? ' ' : '') + r[0].transcript.trim();
+      else interim += r[0].transcript;
+    }
+    $('#mNotes').value = finalText + (interim ? ' ' + interim : '');
+  };
+  recognition.onerror = (e) => { $('#trHint').textContent = 'Transcription interrompue (' + e.error + ').'; listening = false; $('#btnTranscribe').textContent = 'Démarrer la transcription'; };
+  recognition.onend = () => { listening = false; $('#btnTranscribe').textContent = 'Démarrer la transcription'; };
+  recognition.start();
+  listening = true;
+  $('#btnTranscribe').textContent = 'Arrêter la transcription';
+  $('#trHint').textContent = 'Le navigateur transcrit en continu ; selon le navigateur, l\u2019audio peut être traité en ligne.';
+}
+
+function banner(msg) {
+  const b = $('#micBanner');
+  b.innerHTML = msg; b.hidden = false;
+}
+
+/* ---------- sauvegarde ---------- */
+async function saveMeeting() {
+  const notes = $('#mNotes').value.trim();
+  const title = $('#mTitle').value.trim() || 'Réunion du ' + S.date($('#mDate').value || S.today());
+  if (!notes && !audioBlob) { S.toast('Rien à enregistrer : ajoute des notes ou un audio'); return; }
+  const m = {
+    id: S.uid(),
+    title, date: $('#mDate').value || S.today(),
+    people: $('#mPeople').value.trim(),
+    notes, transcript: '',
+    duration: audioBlob ? Math.round((Date.now() - startedAt) / 1000) : 0,
+    audio: !!audioBlob,
+    created: new Date().toISOString()
+  };
+  const a = analyse(notes, m.people, m.date);
+  m.decisions = a.decisions; m.actions = a.actions; m.summary = summarize(m);
+  state.meetings.push(m); save();
+  if (audioBlob) { try { await idb.put(m.id, audioBlob); } catch (e) { m.audio = false; save(); S.toast('Audio non conservé (stockage indisponible)'); } }
+  audioBlob = null; chunks = []; startedAt = 0;
+  $('#recTime').textContent = '00:00';
+  renderList(); openDetail(m.id);
+  S.toast('Réunion enregistrée');
+}
+
+/* ---------- détail ---------- */
+async function openDetail(id) {
+  current = state.meetings.find(m => m.id === id);
+  if (!current) return;
+  $('#dTitle').textContent = current.title;
+  $('#dMeta').textContent = [S.date(current.date), current.people, current.duration ? fmtDur(current.duration) : ''].filter(Boolean).join(' · ');
+  $('#dSummary').textContent = current.summary || summarize(current);
+  $('#dDecCount').textContent = (current.decisions || []).length ? (current.decisions.length + ' éléments') : '';
+  $('#dActCount').textContent = (current.actions || []).length ? (current.actions.length + ' éléments') : '';
+  $('#dDecisions').innerHTML = (current.decisions || []).map((d, i) =>
+    `<li><span class="idx">${String(i + 1).padStart(2, '0')}</span><span class="txt">${S.esc(d.text)}</span></li>`).join('') ||
+    '<li class="muted" style="font-size:.84rem">Aucune décision détectée.</li>';
+  renderActions();
+  $('#dNotes').textContent = current.notes || '(aucune note)';
+  $('#dTranscript').textContent = current.transcript || '(aucune transcription)';
+  $('#notesBlock').hidden = !current.notes;
+  $('#trBlock').hidden = !current.transcript;
+
+  const row = $('#audioRow');
+  if (current.audio) {
+    const blob = await idb.get(current.id).catch(() => null);
+    row.innerHTML = blob
+      ? '<span class="miss">AUDIO</span><audio controls preload="metadata"></audio><button class="btn ghost sm" id="btnDelAudio">Retirer l\'audio</button>'
+      : '<span class="miss">audio introuvable dans ce navigateur</span>';
+    if (blob) row.querySelector('audio').src = URL.createObjectURL(blob);
+    if (blob) $('#btnDelAudio').onclick = async () => {
+      await idb.del(current.id); current.audio = false; save(); openDetail(current.id); S.toast('Audio retiré');
+    };
+  } else {
+    row.innerHTML = '<span class="miss">PAS D\u2019AUDIO — réunion saisie à la main</span>';
+  }
+  show('detail');
+}
+
+function renderActions() {
+  const box = $('#dActions');
+  const acts = current.actions || [];
+  if (!acts.length) { box.innerHTML = '<p class="muted" style="font-size:.84rem">Aucune action détectée. Ajoute-les à la main.</p>'; return; }
+  box.innerHTML = acts.map(a => `
+    <div class="act ${a.done ? 'done' : ''}" data-aid="${a.id}">
+      <input type="checkbox" ${a.done ? 'checked' : ''} aria-label="Action faite">
+      <span class="lbl">${S.esc(a.text)}</span>
+      <span class="who">${S.esc(a.owner || '—')}</span>
+      <span class="when">${a.due ? S.date(a.due) : ''}</span>
+    </div>`).join('');
+}
+
+/* ---------- export ---------- */
+function toMarkdown(m) {
+  const lines = [`# ${m.title}`, '', `**Date :** ${S.date(m.date)}${m.people ? '  \n**Participants :** ' + m.people : ''}`, '', '## Résumé', '', m.summary || '', '', '## Décisions', ''];
+  (m.decisions || []).forEach((d, i) => lines.push(`${i + 1}. ${d.text}`));
+  if (!(m.decisions || []).length) lines.push('_Aucune._');
+  lines.push('', '## Actions', '');
+  (m.actions || []).forEach(a => lines.push(`- [${a.done ? 'x' : ' '}] ${a.text}${a.owner ? ' — ' + a.owner : ''}${a.due ? ' (avant le ' + S.date(a.due) + ')' : ''}`));
+  if (!(m.actions || []).length) lines.push('_Aucune._');
+  if (m.notes) lines.push('', '## Notes', '', m.notes);
+  return lines.join('\n');
+}
+
+/* ---------- exemple ---------- */
+function sample() {
+  const notes = `Point produit du mardi. Camille ouvre sur le planning de la refonte.
+On décide de livrer la v1 avant la fin du mois et de repousser le blog.
+Il faut envoyer le devis révisé à Nadia avant vendredi.
+Thomas s'occupe de récupérer les accès analytics d'ici lundi.
+On garde le vert pin pour l'accent, on abandonne l'idée du bleu.
+Action : préparer les maquettes de la page tarifs pour jeudi.`;
+  const m = {
+    id: S.uid(), title: 'Point produit — refonte', date: S.today(), people: 'Camille, Nadia, Thomas',
+    notes, transcript: '', duration: 0, audio: false, created: new Date().toISOString()
+  };
+  const a = analyse(notes, m.people, m.date);
+  m.decisions = a.decisions; m.actions = a.actions; m.summary = summarize(m);
+  state.meetings.push(m); save(); renderList(); openDetail(m.id);
+}
+
+/* ---------- événements ---------- */
+$('#btnNew').onclick = $('#btnNew2').onclick = () => {
+  $('#mTitle').value = ''; $('#mDate').value = S.today(); $('#mPeople').value = '';
+  $('#mNotes').value = ''; $('#recState').textContent = 'prêt'; $('#micBanner').hidden = true;
+  $('#trHint').textContent = '';
+  show('record');
+};
+$('#btnCancel').onclick = () => { if (recorder && recorder.state !== 'inactive') stopRecording(); show('list'); };
+$('#btnRec').onclick = startRecording;
+$('#btnStop').onclick = stopRecording;
+$('#btnTranscribe').onclick = startRecognition;
+$('#btnSave').onclick = saveMeeting;
+$('#btnBack').onclick = () => { renderList(); show('list'); };
+$('#btnSample').onclick = sample;
+$('#btnExportMd').onclick = () => S.dl(new Blob([toMarkdown(current)], { type: 'text/markdown;charset=utf-8' }), `${current.title.replace(/[^\w\-]+/g, '-').toLowerCase() || 'reunion'}.md`);
+$('#btnDelete').onclick = async () => {
+  state.meetings = state.meetings.filter(m => m.id !== current.id);
+  save(); try { await idb.del(current.id); } catch (e) {}
+  renderList(); show('list'); S.toast('Réunion supprimée');
+};
+$('#btnReextract').onclick = () => {
+  if (!current) return;
+  const a = analyse(current.notes + '\n' + (current.transcript || ''), current.people, current.date);
+  current.decisions = a.decisions;
+  const kept = (current.actions || []).filter(x => x.done);
+  const merged = a.actions.filter(x => !kept.some(k => k.text === x.text)).concat(kept);
+  current.actions = merged;
+  current.summary = summarize(current);
+  save(); openDetail(current.id); S.toast('Notes réanalysées');
+};
+$('#btnAddAct').onclick = () => {
+  const text = prompt('Action à ajouter ?');
+  if (!text || !text.trim()) return;
+  current.actions = current.actions || [];
+  current.actions.push({ id: S.uid(), text: text.trim(), owner: '', due: '', done: false });
+  current.summary = summarize(current); save(); renderActions();
+  $('#dActCount').textContent = current.actions.length + ' éléments';
+};
+$('#dActions').addEventListener('change', e => {
+  if (e.target.type !== 'checkbox') return;
+  const row = e.target.closest('[data-aid]');
+  const a = (current.actions || []).find(x => x.id === row.dataset.aid);
+  if (!a) return;
+  a.done = e.target.checked;
+  row.classList.toggle('done', a.done);
+  current.summary = summarize(current);
+  $('#dSummary').textContent = current.summary;
+  save();
+});
+$('#listBody').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    state.meetings = state.meetings.filter(m => m.id !== del.dataset.del);
+    save(); try { idb.del(del.dataset.del); } catch (err) {}
+    renderList(); S.toast('Réunion supprimée'); return;
+  }
+  const row = e.target.closest('[data-id]');
+  if (row) openDetail(row.dataset.id);
+});
+
+renderList(); show('list');
+});
+</script>
+</body>
+</html>
