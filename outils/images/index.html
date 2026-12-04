@@ -17,7 +17,7 @@
   --card:#F8F5EE;
   --ink:#14140F;
   --ink-soft:#3D3B33;
-  --muted:#6C6759;
+  --muted:#686355;
   --line:#D6D0BF;
   --line-strong:#BEB7A3;
   --pine:#1B4A3B;
@@ -31,6 +31,10 @@
   color-scheme:light;
 }
 *,*::before,*::after{box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
 html,body{height:100%}
 body{
   margin:0;background:var(--paper);color:var(--ink);

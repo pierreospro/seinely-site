@@ -160,12 +160,35 @@
 
   /* Restitution du focus : <dialog>.showModal() déplace le focus dans la boîte,
      mais un déclencheur ouvert par script (ou un Échap) le laisse parfois sur <body>.
-     On mémorise l'élément actif avant l'ouverture et on le refocalise à la fermeture. */
+     On mémorise l'élément actif avant l'ouverture et on le refocalise à la fermeture.
+     On confine aussi la tabulation dans la boîte : sans ça, un lecteur d'écran ou un
+     parcours clavier sort du dialogue et atteint la page derrière. */
+  const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+  function focusables(root) {
+    return Array.prototype.slice.call(root.querySelectorAll(FOCUSABLE))
+      .filter(el => el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  }
+
+  function trapTab(e) {
+    if (e.key !== 'Tab' || !this.open) return;
+    const f = focusables(this);
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (e.shiftKey) {
+      if (a === first || !this.contains(a)) { e.preventDefault(); last.focus(); }
+    } else if (a === last || !this.contains(a)) {
+      e.preventDefault(); first.focus();
+    }
+  }
+
   if (typeof HTMLDialogElement !== 'undefined') {
     const showModal = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = function () {
       this.__prevFocus = document.activeElement;
+      this.addEventListener('keydown', trapTab);
       this.addEventListener('close', () => {
+        this.removeEventListener('keydown', trapTab);
         const p = this.__prevFocus;
         this.__prevFocus = null;
         if (p && p.isConnected && typeof p.focus === 'function') p.focus();
