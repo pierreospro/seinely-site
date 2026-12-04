@@ -141,6 +141,7 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
 
 <header class="top">
   <a class="brand" href="https://seinely.com"><b>Seinely</b><span>Dépenses</span></a>
+  <a class="toplink" href="/outils/">Tous les outils</a>
   <span class="spacer"></span>
   <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
 </header>
@@ -368,7 +369,7 @@ footer{padding:0 clamp(16px,3vw,40px) 40px;font-family:var(--mono);font-size:.64
   </div>
 </dialog>
 
-<input type="file" id="csvInput" accept=".csv,text/csv" class="sr" tabindex="-1">
+<input type="file" id="csvInput" accept=".csv,text/csv" class="sr" tabindex="-1" aria-label="Fichier CSV à importer">
 
 <script>
 (function () {
