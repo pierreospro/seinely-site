@@ -337,16 +337,26 @@ function renderEditor(p) {
       <div class="preview" id="livePreview">${md(p.body || '')}</div>
     </div>`;
   }
+  syncPageHeading();
   const ta = $('#body');
   if (ta) {
     const upd = S.debounce(() => {
       p.body = ta.value; p.updated = new Date().toISOString(); save();
       const pv = $('#livePreview');
-      if (pv) pv.innerHTML = md(p.body);
+      if (pv) { pv.innerHTML = md(p.body); syncPageHeading(); }
       else if (view.mode === 'read') renderEditor(p);
     }, 220);
     ta.addEventListener('input', upd);
   }
+}
+
+/* Le titre de la page est un champ ; on expose un h1 qui le reflète.
+   Si le Markdown contient déjà un titre de niveau 1, on masque le nôtre
+   pour ne pas avoir deux h1 concurrents. */
+function syncPageHeading() {
+  const h = document.querySelector('[data-pagehead]');
+  if (!h) return;
+  h.hidden = !!document.querySelector('.preview h1');
 }
 
 function bindNote(p) {

@@ -64,6 +64,7 @@ h1,h2,h3,h4,p{margin:0}
 }
 .top .spacer{margin-left:auto}
 .top .toplink{
+  display:inline-flex;align-items:center;min-height:24px;
   font-family:var(--mono);font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;
   color:var(--muted);text-decoration:none;margin-left:14px;border-bottom:1px solid transparent;
   padding-bottom:2px;white-space:nowrap
@@ -140,6 +141,8 @@ input[type=checkbox]{accent-color:var(--pine)}
 .switch .lbl{font-size:.85rem}
 
 /* ---------- boutons ---------- */
+/* WCAG 2.2 (2.5.8) : toute cible tactile fait au moins 24 × 24 px */
+button,a.btn{min-height:24px}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   padding:11px 16px;border:1px solid var(--pine);background:var(--pine);color:#F6F3EA;
@@ -158,7 +161,7 @@ input[type=checkbox]{accent-color:var(--pine)}
 .btn.plain:hover{color:var(--clay);border-bottom-color:var(--clay);background:none}
 .btn .kbd{font-family:var(--mono);font-size:.66rem;opacity:.7;border:1px solid rgba(246,243,234,.35);padding:1px 4px;border-radius:2px}
 .iconbtn{
-  width:28px;height:28px;display:inline-grid;place-items:center;padding:0;
+  width:28px;height:28px;min-width:24px;min-height:24px;display:inline-grid;place-items:center;padding:0;
   border:1px solid var(--line-strong);background:var(--card);border-radius:var(--radius);
   cursor:pointer;color:var(--ink-soft);font-size:.8rem;line-height:1;
   transition:border-color .12s var(--ease),color .12s var(--ease);
