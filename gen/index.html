@@ -39,6 +39,23 @@
   .err{border-left:3px solid var(--clay);background:var(--clay-wash);padding:10px 12px;border-radius:2px;font-size:.86rem;color:var(--ink)}
   .err b{display:block;margin-bottom:3px}
 
+  .attach-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{display:flex;align-items:center;gap:10px;border:1px solid var(--line-strong);background:var(--card);border-radius:var(--radius);padding:6px 8px 6px 6px;max-width:100%}
+  .chip img{width:40px;height:40px;object-fit:cover;border-radius:2px;display:block}
+  .chip .cmeta{font-family:var(--mono);font-size:.62rem;color:var(--muted);letter-spacing:.04em;line-height:1.4}
+  .chip .cmeta b{display:block;color:var(--ink);font-weight:400}
+  .chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:.95rem;min-width:24px;min-height:24px;line-height:1}
+  .chip button:hover{color:var(--clay)}
+  .attach-btn{border:1px dashed var(--line-strong);background:transparent;border-radius:var(--radius);font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);padding:0 10px;min-height:32px;cursor:pointer}
+  .attach-btn:hover{border-color:var(--pine);color:var(--pine)}
+  .strength{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .strength input[type=range]{width:130px;min-height:24px;accent-color:var(--pine)}
+  .strength output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:30px}
+  .drop{position:fixed;inset:0;z-index:60;background:rgba(20,40,32,.06);border:2px dashed var(--pine);display:none;align-items:center;justify-content:center;pointer-events:none}
+  .drop.on{display:flex}
+  .drop span{background:var(--paper);border:1px solid var(--pine);color:var(--pine);border-radius:var(--radius);padding:12px 18px;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+  .src{width:120px;border:1px solid var(--line-strong);border-radius:2px;display:block;margin-bottom:6px}
+
   .composer{border-top:1px solid var(--line);background:var(--paper);padding:12px 2px 18px;position:sticky;bottom:0}
   .composer .row-top{display:flex;gap:10px;align-items:flex-end}
   .composer textarea{flex:1;min-height:56px;max-height:180px;resize:vertical;font-family:var(--sans);font-size:.94rem;line-height:1.5;padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--card);color:var(--ink)}
@@ -97,7 +114,9 @@
   <section class="chat" id="chat" aria-live="polite" aria-relevant="additions text">
     <div class="empty" id="empty">
       <h2>Que veux-tu voir ?</h2>
-      <p>Décris la scène, le cadrage et la lumière. Une génération demande quelques secondes, quatre images un peu plus.</p>
+      <p>Décris la scène, le cadrage et la lumière. Une génération demande quelques secondes, quatre images un peu plus.
+      Tu peux aussi <b>joindre une image</b> (bouton, glisser-déposer ou coller avec Ctrl+V) et demander ce qui doit
+      changer : elle sera retouchée, pas remplacée.</p>
       <div class="examples">
         <button type="button" data-ex="Un chat noir assis sur un toit de zinc au petit matin, photo argentique, grain fin, lumière rasante">Un chat noir sur un toit de zinc, au petit matin</button>
         <button type="button" data-ex="Paysage de montagne en aplats de couleurs, affiche de voyage des années 1960, typographie absente">Une affiche de voyage des années 60, aplats de couleurs</button>
@@ -107,6 +126,20 @@
   </section>
 
   <form class="composer" id="composer">
+    <div class="attach-row">
+      <button type="button" class="attach-btn" id="btnAttach">Joindre une image</button>
+      <input type="file" id="fileAttach" class="sr" accept="image/*" aria-label="Choisir une image à retoucher">
+      <div class="chip" id="chip" hidden>
+        <img id="chipImg" alt="Image de départ">
+        <span class="cmeta"><b id="chipName">image</b><span id="chipInfo"></span></span>
+        <button type="button" id="chipClear" aria-label="Retirer l'image de départ">✕</button>
+      </div>
+      <div class="strength" id="strengthWrap" hidden>
+        <label for="strength">Transformation</label>
+        <input type="range" id="strength" min="0.25" max="0.95" step="0.05" value="0.65">
+        <output id="strengthOut" for="strength">0.65</output>
+      </div>
+    </div>
     <div class="row-top">
       <label class="sr" for="prompt">Décris l'image</label>
       <textarea id="prompt" rows="2" placeholder="Décris l'image : sujet, décor, lumière, style…" autocomplete="off"></textarea>
@@ -117,7 +150,7 @@
         <label for="model">Modèle</label>
         <select id="model" aria-label="Modèle d'image"><option value="">— clé requise —</option></select>
       </span>
-      <div class="sizes" role="group" aria-label="Format">
+      <div class="sizes" id="sizes" role="group" aria-label="Format">
         <button type="button" data-size="1024x1024" aria-pressed="true">Carré</button>
         <button type="button" data-size="832x1216" aria-pressed="false">Portrait</button>
         <button type="button" data-size="1216x832" aria-pressed="false">Paysage</button>
@@ -136,6 +169,8 @@
     </div>
   </form>
 </main>
+
+<div class="drop" id="drop" aria-hidden="true"><span>Dépose l'image à retoucher</span></div>
 
 <dialog id="dlgKey" aria-labelledby="dkTitle">
   <form method="dialog" id="keyForm">
@@ -168,7 +203,7 @@
   const K_PREFS = 'seinely.gen.prefs';
   const $ = (s, r) => (r || document).querySelector(s);
 
-  let prefs = { model: '', size: '1024x1024', n: 1, remember: true };
+  let prefs = { model: '', size: '1024x1024', n: 1, remember: true, strength: 0.65 };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(K_PREFS) || '{}')); } catch (e) {}
 
   let apiKey = '';
@@ -177,6 +212,7 @@
   let busy = false;
   let messages = [];      // { role, text, images, meta, error }
   let models = [];
+  let att = null;         // image de départ : { name, blob, dataUrl, w, h }
 
   /* ---------- clé ---------- */
   function mask(k) { return k ? '…' + k.slice(-4) : ''; }
@@ -228,6 +264,56 @@
     try { localStorage.setItem(K_PREFS, JSON.stringify(prefs)); } catch (e) {}
   }
 
+  /* ---------- image de départ ---------- */
+  const MAX_SIDE = 1536;   // au-delà, Arli n'y gagne rien et l'upload traîne
+
+  async function setAttachment(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { S.toast('Image attendue'); return; }
+    try {
+      const bmp = await createImageBitmap(file);
+      let w = bmp.width, h = bmp.height;
+      const sc = Math.min(1, MAX_SIDE / Math.max(w, h));
+      if (sc < 1) { w = Math.round(w * sc); h = Math.round(h * sc); }
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+      att = { name: (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', blob, dataUrl: cv.toDataURL('image/jpeg', 0.92), w, h };
+      paintAtt();
+    } catch (e) {
+      S.toast('Image illisible');
+    }
+  }
+
+  function blobToAtt(blob, label) {
+    return new Promise(resolve => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => resolve({ name: label, blob, dataUrl: fr.result, w: img.naturalWidth, h: img.naturalHeight });
+        img.onerror = () => resolve(null);
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function paintAtt() {
+    const on = !!att;
+    $('#chip').hidden = !on;
+    $('#strengthWrap').hidden = !on;
+    $('#sizes').hidden = on;
+    if (on) {
+      $('#chipImg').src = att.dataUrl;
+      $('#chipName').textContent = att.name;
+      $('#chipInfo').textContent = att.w + ' × ' + att.h + ' — sera retouchée';
+    }
+    $('#prompt').placeholder = on
+      ? 'Qu’est-ce qui change ? (« ciel coucher de soleil, garde le sujet »)'
+      : 'Décris l’image : sujet, décor, lumière, style…';
+  }
+
   /* ---------- rendu du fil ---------- */
   function render() {
     const box = $('#chat');
@@ -239,7 +325,8 @@
       const el = document.createElement('div');
       el.className = 'msg ' + m.role;
       if (m.role === 'user') {
-        el.innerHTML = `<span class="who">vous</span><div class="bubble">${S.esc(m.text)}</div>`;
+        const thumb = m.img ? `<img class="src" src="${m.img}" alt="Image de départ envoyée">` : '';
+        el.innerHTML = `<span class="who">vous</span><div class="bubble">${thumb}${S.esc(m.text)}</div>`;
       } else {
         const when = m.pending ? pendingHtml(m) : '';
         const img = (m.images && m.images.length) ? imagesHtml(m, idx) : '';
@@ -309,8 +396,12 @@
     $('#send').disabled = true;
     $('#send').textContent = 'En cours…';
 
-    messages.push({ role: 'user', text: prompt });
-    const slot = { role: 'bot', pending: true, prompt, meta: `${model} · ${size} · ${n} image${n > 1 ? 's' : ''}`, t0: Date.now(), stage: 'envoi du prompt' };
+    const editing = !!att;
+    const srcAtt = att;
+    messages.push({ role: 'user', text: prompt, img: editing ? att.dataUrl : '' });
+    const slot = { role: 'bot', pending: true, prompt,
+                   meta: editing ? `retouche · ${model} · force ${prefs.strength}` : `${model} · ${size} · ${n} image${n > 1 ? 's' : ''}`,
+                   t0: Date.now(), stage: editing ? 'envoi de l’image et du prompt' : 'envoi du prompt' };
     messages.push(slot);
     render();
 
@@ -318,11 +409,25 @@
 
     try {
       const t0 = performance.now();
-      const r = await fetch(API + '/images/generations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-        body: JSON.stringify({ model, prompt, size, n, response_format: 'b64_json', output_format: 'png' })
-      });
+      let r;
+      if (editing) {
+        const fd = new FormData();
+        fd.append('model', model);
+        fd.append('prompt', prompt);
+        fd.append('image', srcAtt.blob, srcAtt.name);
+        fd.append('n', String(n));
+        fd.append('strength', String(prefs.strength));
+        fd.append('response_format', 'b64_json');
+        fd.append('output_format', 'png');
+        // pas de Content-Type : le navigateur pose lui-même la frontière multipart
+        r = await fetch(API + '/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + apiKey }, body: fd });
+      } else {
+        r = await fetch(API + '/images/generations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+          body: JSON.stringify({ model, prompt, size, n, response_format: 'b64_json', output_format: 'png' })
+        });
+      }
       const j = await r.json().catch(() => null);
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
 
@@ -338,9 +443,16 @@
 
       slot.pending = false;
       slot.images = imgs;
-      slot.meta = `${model} · ${size} · ${secs} s`;
+      slot.meta = editing ? `retouche · ${model} · force ${prefs.strength} · ${secs} s`
+                          : `${model} · ${size} · ${secs} s`;
       messages[messages.length - 1] = slot;
-      S.announce(imgs.length + ' image' + (imgs.length > 1 ? 's' : '') + ' générée' + (imgs.length > 1 ? 's' : ''));
+      if (editing) {
+        // la retouche devient l'image de départ suivante : on enchaîne les passes
+        const next = await blobToAtt(new Blob([b64ToBytes(imgs[0])], { type: 'image/png' }), 'dernière retouche.png');
+        if (next) { att = next; paintAtt(); }
+      }
+      S.announce((editing ? 'Retouche terminée, ' : '') + imgs.length + ' image' + (imgs.length > 1 ? 's' : '') +
+                 (editing ? ' obtenue' : ' générée') + (imgs.length > 1 ? 's' : ''));
     } catch (e) {
       slot.pending = false;
       slot.error = e.name === 'TypeError' ? 'Requête bloquée (réseau, CORS ou clé). ' + e.message : (e.message || 'Erreur inconnue');
@@ -410,11 +522,48 @@
     messages = []; render(); S.toast('Conversation effacée');
   };
 
+  /* ---------- image de départ : bouton, glisser-déposer, collage ---------- */
+  $('#btnAttach').onclick = () => $('#fileAttach').click();
+  $('#fileAttach').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) setAttachment(f); e.target.value = ''; };
+  $('#chipClear').onclick = () => { att = null; paintAtt(); $('#prompt').focus(); };
+  $('#strength').oninput = e => {
+    prefs.strength = Number(e.target.value);
+    $('#strengthOut').textContent = prefs.strength.toFixed(2);
+    savePrefs();
+  };
+
+  let dragDepth = 0;
+  const drop = $('#drop');
+  window.addEventListener('dragenter', e => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+    dragDepth++; drop.classList.add('on');
+  });
+  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; drop.classList.remove('on'); } });
+  window.addEventListener('dragover', e => { e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragDepth = 0; drop.classList.remove('on');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) setAttachment(f);
+  });
+  document.addEventListener('paste', e => {
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const it of items) {
+      if (it.type && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) { setAttachment(f); e.preventDefault(); return; }
+      }
+    }
+  });
+
   /* ---------- init ---------- */
   prefs.size = prefs.size || '1024x1024';
   prefs.n = Number(prefs.n) || 1;
   $('#n').value = String(prefs.n);
   document.querySelectorAll('.sizes button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.size === prefs.size)));
+  prefs.strength = Number(prefs.strength) || 0.65;
+  $('#strength').value = String(prefs.strength);
+  $('#strengthOut').textContent = prefs.strength.toFixed(2);
+  paintAtt();
   paintKey();
   if (apiKey) loadModels();
   else $('#empty').hidden = false;
