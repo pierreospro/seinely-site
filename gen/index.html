@@ -149,6 +149,8 @@
       <span class="field-inline">
         <label for="model">Modèle</label>
         <select id="model" aria-label="Modèle d'image"><option value="">— clé requise —</option></select>
+        <button type="button" class="iconbtn" id="btnReloadModels" aria-label="Recharger la liste des modèles" title="Recharger la liste">↻</button>
+        <span id="modelCount" class="keyline" style="font-size:.6rem"></span>
       </span>
       <div class="sizes" id="sizes" role="group" aria-label="Format">
         <button type="button" data-size="1024x1024" aria-pressed="true">Carré</button>
@@ -235,29 +237,93 @@
   }
 
   /* ---------- modèles ---------- */
+  /* Le catalogue complet est /v1/img-models ; /v1/images/models ne renvoie que les modèles
+     ouverts à la génération au sens OpenAI. Les deux formes de réponse varient, donc on
+     cherche le tableau où qu'il soit plutôt que de supposer une clé précise. */
+  function findModelArray(node, depth = 0) {
+    if (!node || depth > 3) return null;
+    if (Array.isArray(node)) {
+      if (!node.length) return null;
+      const first = node[0];
+      return (typeof first === 'string' || (first && typeof first === 'object')) ? node : null;
+    }
+    if (typeof node !== 'object') return null;
+    for (const k of ['data', 'models', 'items', 'results', 'result', 'list', 'catalog', 'catalogue']) {
+      if (node[k] != null) {
+        const found = findModelArray(node[k], depth + 1);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  function idOf(it) {
+    if (typeof it === 'string') return it;
+    return String(it.id || it.name || it.model || it.checkpoint || it.sd_model_checkpoint || it.slug || '');
+  }
+
+  function canEdit(it) {
+    if (!it || typeof it !== 'object') return false;
+    const s = JSON.stringify(it).toLowerCase();
+    if (s.includes('img2img') || s.includes('image-to-image')) return true;
+    return /(^|[^a-z])edit(s|ing)?([^a-z]|$)/.test(s);
+  }
+
   async function loadModels() {
     const sel = $('#model');
     if (!apiKey) { sel.innerHTML = '<option value="">— clé requise —</option>'; return; }
     sel.innerHTML = '<option value="">chargement…</option>';
-    try {
-      const r = await fetch(API + '/images/models', { headers: { Authorization: 'Bearer ' + apiKey } });
+    $('#modelCount').textContent = '';
+    const hdr = { Authorization: 'Bearer ' + apiKey };
+    const grab = async (path) => {
+      const r = await fetch(API + path, { headers: hdr });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status));
-      models = (j && (j.data || j.models)) || [];
-      if (!models.length) throw new Error('aucun modèle renvoyé');
-      sel.innerHTML = models.map(m => {
-        const id = m.id || m.name || String(m);
-        return `<option value="${S.esc(id)}">${S.esc(id)}</option>`;
-      }).join('');
-      if (prefs.model && models.some(m => (m.id || m.name || m) === prefs.model)) sel.value = prefs.model;
-      else sel.value = sel.options[0].value;
-      prefs.model = sel.value; savePrefs();
-      $('#keyMsg').textContent = models.length + ' modèle' + (models.length > 1 ? 's' : '') + ' disponible' + (models.length > 1 ? 's' : '');
-    } catch (e) {
-      sel.innerHTML = '<option value="">— liste indisponible —</option>';
-      $('#keyMsg').textContent = 'Vérification impossible : ' + e.message;
-      S.toast('Clé non vérifiée');
+      return findModelArray(j) || [];
+    };
+
+    let catalog = [], opened = [], err = null;
+    const both = await Promise.allSettled([grab('/img-models'), grab('/images/models')]);
+    if (both[0].status === 'fulfilled') catalog = both[0].value;
+    if (both[1].status === 'fulfilled') opened = both[1].value;
+    if (!catalog.length && !opened.length) {
+      err = (both[0].reason || both[1].reason || new Error('réponse vide'));
     }
+
+    if (err) {
+      sel.innerHTML = '<option value="">— liste indisponible —</option>';
+      $('#keyMsg').textContent = 'Vérification impossible : ' + (err.message || err);
+      S.toast('Clé non vérifiée');
+      return;
+    }
+
+    // fusion par identifiant, les capacités de retouche s'additionnent
+    const byId = new Map();
+    for (const it of [...catalog, ...opened]) {
+      const id = idOf(it);
+      if (!id) continue;
+      const prev = byId.get(id);
+      byId.set(id, { id, edit: (prev && prev.edit) || canEdit(it), raw: it });
+    }
+    models = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+
+    const editable = models.filter(m => m.edit);
+    const rest = models.filter(m => !m.edit);
+    const opt = m => `<option value="${S.esc(m.id)}">${S.esc(m.id)}</option>`;
+    sel.innerHTML =
+      (editable.length ? `<optgroup label="Retouche et génération (${editable.length})">${editable.map(opt).join('')}</optgroup>` : '') +
+      (rest.length ? `<optgroup label="${editable.length ? 'Génération' : 'Tous les modèles'} (${rest.length})">${rest.map(opt).join('')}</optgroup>` : '');
+
+    if (prefs.model && byId.has(prefs.model)) sel.value = prefs.model;
+    else if (editable.length) sel.value = editable[0].id;
+    else sel.value = models[0].id;
+    prefs.model = sel.value; savePrefs();
+
+    const src = catalog.length && opened.length ? '/img-models + /images/models'
+              : (catalog.length ? '/img-models' : '/images/models');
+    $('#modelCount').textContent = models.length + ' modèle' + (models.length > 1 ? 's' : '') + ' · ' + src;
+    $('#keyMsg').textContent = models.length + ' modèle' + (models.length > 1 ? 's' : '') +
+      ' disponible' + (models.length > 1 ? 's' : '') + (editable.length ? ', dont ' + editable.length + ' pour la retouche' : '');
   }
 
   function savePrefs() {
@@ -504,6 +570,7 @@
   });
 
   $('#model').addEventListener('change', e => { prefs.model = e.target.value; savePrefs(); });
+  $('#btnReloadModels').onclick = () => { loadModels(); S.toast('Liste des modèles rechargée'); };
   $('#n').addEventListener('change', e => { prefs.n = Number(e.target.value); savePrefs(); });
 
   document.querySelectorAll('.sizes button').forEach(b => {
