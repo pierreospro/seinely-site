@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Atelier d'images — Seinely</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+  .app{padding:clamp(14px,2.2vw,26px) clamp(14px,3vw,34px) 0;max-width:1040px;display:flex;flex-direction:column;height:100dvh;box-sizing:border-box}
+  .head-row{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .page-title{font-size:clamp(1.6rem,3.4vw,2.2rem)}
+  .page-sub{margin:4px 0 0}
+
+  .chat{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:4px 2px 18px;scrollbar-gutter:stable}
+  .msg{display:flex;flex-direction:column;gap:8px}
+  .msg.user{align-items:flex-end}
+  .bubble{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:11px 14px;max-width:min(78%,640px);font-size:.92rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--pine);border-color:var(--pine);color:#F6F3EA}
+  .who{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+  .out{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:100%}
+  .out-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .out-hd .meta{font-family:var(--mono);font-size:.66rem;color:var(--muted);letter-spacing:.03em}
+  .out-hd .grow{flex:1}
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .shot{position:relative;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:var(--paper-soft)}
+  .shot img{display:block;width:100%;height:auto}
+  .shot .dl{position:absolute;right:8px;bottom:8px;border:1px solid var(--line-strong);background:rgba(246,243,234,.94);border-radius:3px;font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;min-height:24px;cursor:pointer;color:var(--ink)}
+  .shot .dl:hover{border-color:var(--pine);color:var(--pine)}
+
+  .pending{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.86rem}
+  .dots{display:inline-flex;gap:4px}
+  .dots i{width:5px;height:5px;border-radius:50%;background:var(--pine);animation:blink 1.1s infinite}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{0%,60%,100%{opacity:.2}30%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.6}}
+  .err{border-left:3px solid var(--clay);background:var(--clay-wash);padding:10px 12px;border-radius:2px;font-size:.86rem;color:var(--ink)}
+  .err b{display:block;margin-bottom:3px}
+
+  .composer{border-top:1px solid var(--line);background:var(--paper);padding:12px 2px 18px;position:sticky;bottom:0}
+  .composer .row-top{display:flex;gap:10px;align-items:flex-end}
+  .composer textarea{flex:1;min-height:56px;max-height:180px;resize:vertical;font-family:var(--sans);font-size:.94rem;line-height:1.5;padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--card);color:var(--ink)}
+  .composer textarea:focus{outline:2px solid var(--pine);outline-offset:1px}
+  .composer .row-bot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+  .field-inline{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .field-inline select{font-family:var(--sans);font-size:.82rem;letter-spacing:0;text-transform:none;padding:6px 8px;border:1px solid var(--line-strong);background:var(--card);border-radius:3px;min-height:32px;max-width:230px}
+  .sizes{display:inline-flex;gap:4px}
+  .sizes button{border:1px solid var(--line-strong);background:var(--card);border-radius:3px;font-family:var(--mono);font-size:.66rem;padding:6px 8px;min-height:32px;cursor:pointer;color:var(--ink-soft)}
+  .sizes button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:#F6F3EA}
+  .linkish{border:0;background:none;color:var(--muted);font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;min-height:32px;padding:0 4px}
+  .linkish:hover{color:var(--pine)}
+
+  .empty{margin:auto;max-width:560px;text-align:left;padding:22px 0}
+  .empty h2{margin:0 0 8px}
+  .empty p{margin:0 0 16px;color:var(--ink-soft)}
+  .examples{display:flex;flex-direction:column;gap:8px}
+  .examples button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:10px 12px;font-size:.86rem;color:var(--ink-soft);cursor:pointer;min-height:40px}
+  .examples button:hover{border-color:var(--pine);color:var(--pine)}
+
+  .keyline{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.66rem;color:var(--muted);flex-wrap:wrap}
+  .keyline .dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+  .keyline.on .dot{background:var(--pine)}
+  .hint{font-size:.78rem;color:var(--muted);margin:6px 0 0}
+
+  @media (max-width:640px){
+    .composer .row-top{flex-direction:column;align-items:stretch}
+    .composer .row-top .btn{width:100%}
+    .field-inline select{max-width:150px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap head__in">
+    <a class="brand" href="/" aria-label="Seinely — accueil">
+      Seinely<span class="brand__dot" aria-hidden="true"></span>
+      <span class="brand__tag">atelier</span>
+    </a>
+    <a class="toplink" href="/outils/">Tous les outils</a>
+  </div>
+</header>
+
+<main class="app">
+  <div class="head-row">
+    <div>
+      <h1 class="page-title">Atelier d'images</h1>
+      <p class="page-sub">Une phrase, une image. Le prompt part directement chez Arli AI avec ta clé ; rien d'autre ne sort de ce navigateur.</p>
+    </div>
+    <div style="margin-left:auto">
+      <div class="keyline" id="keyState"><span class="dot" aria-hidden="true"></span><span id="keyText">clé absente</span></div>
+    </div>
+  </div>
+
+  <section class="chat" id="chat" aria-live="polite" aria-relevant="additions text">
+    <div class="empty" id="empty">
+      <h2>Que veux-tu voir ?</h2>
+      <p>Décris la scène, le cadrage et la lumière. Une génération demande quelques secondes, quatre images un peu plus.</p>
+      <div class="examples">
+        <button type="button" data-ex="Un chat noir assis sur un toit de zinc au petit matin, photo argentique, grain fin, lumière rasante">Un chat noir sur un toit de zinc, au petit matin</button>
+        <button type="button" data-ex="Paysage de montagne en aplats de couleurs, affiche de voyage des années 1960, typographie absente">Une affiche de voyage des années 60, aplats de couleurs</button>
+        <button type="button" data-ex="Bureau en désordre vu de dessus, lumière de fin d'après-midi, carnet ouvert, tasse de café, photo nette">Un bureau vu de dessus, lumière de fin d'après-midi</button>
+      </div>
+    </div>
+  </section>
+
+  <form class="composer" id="composer">
+    <div class="row-top">
+      <label class="sr" for="prompt">Décris l'image</label>
+      <textarea id="prompt" rows="2" placeholder="Décris l'image : sujet, décor, lumière, style…" autocomplete="off"></textarea>
+      <button class="btn" id="send" type="submit">Générer</button>
+    </div>
+    <div class="row-bot">
+      <span class="field-inline">
+        <label for="model">Modèle</label>
+        <select id="model" aria-label="Modèle d'image"><option value="">— clé requise —</option></select>
+      </span>
+      <div class="sizes" role="group" aria-label="Format">
+        <button type="button" data-size="1024x1024" aria-pressed="true">Carré</button>
+        <button type="button" data-size="832x1216" aria-pressed="false">Portrait</button>
+        <button type="button" data-size="1216x832" aria-pressed="false">Paysage</button>
+        <button type="button" data-size="1536x640" aria-pressed="false">Bannière</button>
+      </div>
+      <span class="field-inline">
+        <label for="n">Images</label>
+        <select id="n" aria-label="Nombre d'images">
+          <option value="1">1</option><option value="2">2</option>
+          <option value="3">3</option><option value="4">4</option>
+        </select>
+      </span>
+      <span style="flex:1"></span>
+      <button type="button" class="linkish" id="btnKey">Clé API</button>
+      <button type="button" class="linkish" id="btnClear">Effacer</button>
+    </div>
+  </form>
+</main>
+
+<dialog id="dlgKey" aria-labelledby="dkTitle">
+  <form method="dialog" id="keyForm">
+    <div class="dlg-hd"><h2 id="dkTitle">Clé API Arli AI</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-bd">
+      <p class="hint" style="margin-top:0">La clé est envoyée à <b>api.arliai.com</b> uniquement, dans l'en-tête <code>Authorization</code>. Elle n'est écrite qu'ici, dans ce navigateur.</p>
+      <div class="field">
+        <label for="keyInput">Ta clé</label>
+        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="arli_…">
+      </div>
+      <label class="switch" style="margin-top:12px">
+        <input type="checkbox" id="keyRemember" checked>
+        <span class="track"></span><span class="lbl">Se souvenir sur cet appareil</span>
+      </label>
+      <p class="hint" id="keyMsg" aria-live="polite"></p>
+    </div>
+    <div class="dlg-ft">
+      <button class="btn ghost" value="cancel">Annuler</button>
+      <button class="btn" type="button" id="keySave">Enregistrer et vérifier</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/assets/tool.js"></script>
+<script>
+(() => {
+  'use strict';
+  const API = 'https://api.arliai.com/v1';
+  const K_KEY = 'seinely.gen.key';
+  const K_PREFS = 'seinely.gen.prefs';
+  const $ = (s, r) => (r || document).querySelector(s);
+
+  let prefs = { model: '', size: '1024x1024', n: 1, remember: true };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem(K_PREFS) || '{}')); } catch (e) {}
+
+  let apiKey = '';
+  try { apiKey = localStorage.getItem(K_KEY) || sessionStorage.getItem(K_KEY) || ''; } catch (e) {}
+
+  let busy = false;
+  let messages = [];      // { role, text, images, meta, error }
+  let models = [];
+
+  /* ---------- clé ---------- */
+  function mask(k) { return k ? '…' + k.slice(-4) : ''; }
+
+  function paintKey() {
+    const on = !!apiKey;
+    $('#keyState').classList.toggle('on', on);
+    $('#keyText').textContent = on ? 'clé ' + mask(apiKey) : 'clé absente';
+  }
+
+  function saveKey(k, remember) {
+    apiKey = k.trim();
+    try {
+      localStorage.removeItem(K_KEY); sessionStorage.removeItem(K_KEY);
+      if (remember) localStorage.setItem(K_KEY, apiKey);
+      else sessionStorage.setItem(K_KEY, apiKey);
+    } catch (e) {}
+    paintKey();
+    loadModels();
+  }
+
+  /* ---------- modèles ---------- */
+  async function loadModels() {
+    const sel = $('#model');
+    if (!apiKey) { sel.innerHTML = '<option value="">— clé requise —</option>'; return; }
+    sel.innerHTML = '<option value="">chargement…</option>';
+    try {
+      const r = await fetch(API + '/images/models', { headers: { Authorization: 'Bearer ' + apiKey } });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status));
+      models = (j && (j.data || j.models)) || [];
+      if (!models.length) throw new Error('aucun modèle renvoyé');
+      sel.innerHTML = models.map(m => {
+        const id = m.id || m.name || String(m);
+        return `<option value="${S.esc(id)}">${S.esc(id)}</option>`;
+      }).join('');
+      if (prefs.model && models.some(m => (m.id || m.name || m) === prefs.model)) sel.value = prefs.model;
+      else sel.value = sel.options[0].value;
+      prefs.model = sel.value; savePrefs();
+      $('#keyMsg').textContent = models.length + ' modèle' + (models.length > 1 ? 's' : '') + ' disponible' + (models.length > 1 ? 's' : '');
+    } catch (e) {
+      sel.innerHTML = '<option value="">— liste indisponible —</option>';
+      $('#keyMsg').textContent = 'Vérification impossible : ' + e.message;
+      S.toast('Clé non vérifiée');
+    }
+  }
+
+  function savePrefs() {
+    try { localStorage.setItem(K_PREFS, JSON.stringify(prefs)); } catch (e) {}
+  }
+
+  /* ---------- rendu du fil ---------- */
+  function render() {
+    const box = $('#chat');
+    const empty = $('#empty');
+    empty.hidden = messages.length > 0;
+    [...box.querySelectorAll('.msg')].forEach(n => n.remove());
+
+    messages.forEach((m, idx) => {
+      const el = document.createElement('div');
+      el.className = 'msg ' + m.role;
+      if (m.role === 'user') {
+        el.innerHTML = `<span class="who">vous</span><div class="bubble">${S.esc(m.text)}</div>`;
+      } else {
+        const when = m.pending ? pendingHtml(m) : '';
+        const img = (m.images && m.images.length) ? imagesHtml(m, idx) : '';
+        const err = m.error ? `<div class="err"><b>Échec</b>${S.esc(m.error)}</div>
+           <div style="margin-top:8px"><button type="button" class="btn ghost sm" data-retry="${idx}">Réessayer</button></div>` : '';
+        el.innerHTML = `<span class="who">atelier</span><div class="out">
+            <div class="out-hd">
+              <span class="meta">${S.esc(m.meta || '')}</span><span class="grow"></span>
+              ${(m.images && m.images.length) ? `<span class="meta">${m.images.length} image${m.images.length > 1 ? 's' : ''}</span>` : ''}
+            </div>
+            ${when}${img}${err}
+          </div>`;
+      }
+      box.appendChild(el);
+    });
+
+    box.querySelectorAll('[data-retry]').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.retry);
+        const prev = messages[i - 1];
+        if (!prev || prev.role !== 'user') return;
+        messages.splice(i, 1);
+        run(prev.text);
+      };
+    });
+    box.querySelectorAll('[data-dl]').forEach(b => {
+      b.onclick = () => {
+        const mi = Number(b.dataset.mi), ii = Number(b.dataset.dl);
+        const m = messages[mi];
+        if (!m || !m.images || !m.images[ii]) return;
+        const bytes = b64ToBytes(m.images[ii]);
+        S.dl(new Blob([bytes], { type: 'image/png' }), `seinely-${Date.now()}-${ii + 1}.png`);
+      };
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function pendingHtml(m) {
+    return `<div class="pending"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>${S.esc(m.stage || 'génération en cours')} · ${m.t0 ? ((Date.now() - m.t0) / 1000).toFixed(1) + ' s' : ''}</span></div>`;
+  }
+
+  function imagesHtml(m, idx) {
+    return `<div class="grid">${m.images.map((b64, i) => `
+      <div class="shot">
+        <img src="data:image/png;base64,${b64}" alt="${S.esc('Image générée ' + (i + 1) + ' — ' + (m.prompt || ''))}">
+        <button type="button" class="dl" data-mi="${idx}" data-dl="${i}" aria-label="Télécharger l'image ${i + 1}">Télécharger</button>
+      </div>`).join('')}</div>`;
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* ---------- génération ---------- */
+  async function run(prompt) {
+    if (busy) { S.toast('Une génération est déjà en cours'); return; }
+    const model = $('#model').value;
+    if (!apiKey) { openKey(); S.toast('Ajoute ta clé API'); return; }
+    if (!model) { S.toast('Choisis un modèle'); openKey(); return; }
+
+    const size = prefs.size, n = Number(prefs.n) || 1;
+    busy = true;
+    $('#send').disabled = true;
+    $('#send').textContent = 'En cours…';
+
+    messages.push({ role: 'user', text: prompt });
+    const slot = { role: 'bot', pending: true, prompt, meta: `${model} · ${size} · ${n} image${n > 1 ? 's' : ''}`, t0: Date.now(), stage: 'envoi du prompt' };
+    messages.push(slot);
+    render();
+
+    const tick = setInterval(() => { if (slot.pending) render(); }, 500);
+
+    try {
+      const t0 = performance.now();
+      const r = await fetch(API + '/images/generations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+        body: JSON.stringify({ model, prompt, size, n, response_format: 'b64_json', output_format: 'png' })
+      });
+      const j = await r.json().catch(() => null);
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+
+      if (!r.ok) {
+        const msg = (j && (j.message || (j.error && (j.error.message || j.error)) || j.detail)) || ('HTTP ' + r.status);
+        throw new Error(r.status === 401 ? 'Clé refusée par ArlIAI (401). Vérifie la clé dans « Clé API ».' :
+                        r.status === 429 ? 'Limite de requêtes atteinte (429). Attends un instant.' :
+                        String(msg));
+      }
+      const data = (j && j.data) || [];
+      const imgs = data.map(d => d.b64_json || d.b64 || '').filter(Boolean);
+      if (!imgs.length) throw new Error('Réponse sans image (le modèle a-t-il bien répondu ?)');
+
+      slot.pending = false;
+      slot.images = imgs;
+      slot.meta = `${model} · ${size} · ${secs} s`;
+      messages[messages.length - 1] = slot;
+      S.announce(imgs.length + ' image' + (imgs.length > 1 ? 's' : '') + ' générée' + (imgs.length > 1 ? 's' : ''));
+    } catch (e) {
+      slot.pending = false;
+      slot.error = e.name === 'TypeError' ? 'Requête bloquée (réseau, CORS ou clé). ' + e.message : (e.message || 'Erreur inconnue');
+      messages[messages.length - 1] = slot;
+    } finally {
+      clearInterval(tick);
+      busy = false;
+      $('#send').disabled = false;
+      $('#send').textContent = 'Générer';
+      render();
+    }
+  }
+
+  /* ---------- interactions ---------- */
+  function openKey() {
+    $('#keyInput').value = '';
+    $('#keyRemember').checked = prefs.remember !== false;
+    $('#keyMsg').textContent = apiKey ? 'Clé ' + mask(apiKey) + ' enregistrée.' : '';
+    $('#dlgKey').showModal();
+    setTimeout(() => $('#keyInput').focus(), 30);
+  }
+
+  $('#btnKey').onclick = openKey;
+  $('#keySave').onclick = () => {
+    const v = $('#keyInput').value.trim();
+    if (!v) { $('#keyMsg').textContent = 'Clé vide.'; return; }
+    prefs.remember = $('#keyRemember').checked; savePrefs();
+    saveKey(v, prefs.remember);
+    $('#dlgKey').close();
+    S.toast('Clé enregistrée');
+  };
+  $('#keyInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#keySave').click(); }
+  });
+
+  $('#composer').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('#prompt').value.trim();
+    if (!v) { $('#prompt').focus(); return; }
+    $('#prompt').value = '';
+    run(v);
+  });
+
+  $('#prompt').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      $('#composer').requestSubmit();
+    }
+  });
+
+  $('#model').addEventListener('change', e => { prefs.model = e.target.value; savePrefs(); });
+  $('#n').addEventListener('change', e => { prefs.n = Number(e.target.value); savePrefs(); });
+
+  document.querySelectorAll('.sizes button').forEach(b => {
+    b.onclick = () => {
+      prefs.size = b.dataset.size; savePrefs();
+      document.querySelectorAll('.sizes button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    };
+  });
+
+  document.querySelectorAll('[data-ex]').forEach(b => {
+    b.onclick = () => { $('#prompt').value = b.dataset.ex; $('#prompt').focus(); };
+  });
+
+  $('#btnClear').onclick = () => {
+    if (!messages.length) return;
+    messages = []; render(); S.toast('Conversation effacée');
+  };
+
+  /* ---------- init ---------- */
+  prefs.size = prefs.size || '1024x1024';
+  prefs.n = Number(prefs.n) || 1;
+  $('#n').value = String(prefs.n);
+  document.querySelectorAll('.sizes button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.size === prefs.size)));
+  paintKey();
+  if (apiKey) loadModels();
+  else $('#empty').hidden = false;
+})();
+</script>
+</body>
+</html>
