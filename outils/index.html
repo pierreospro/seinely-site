@@ -22,6 +22,10 @@ body{background:var(--paper)}
 .tool-card p{font-size:.86rem;color:var(--ink-soft);line-height:1.5}
 .tool-go{margin-top:auto;font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--pine)}
 .tools-foot{padding:0 clamp(16px,3vw,40px) 56px;font-family:var(--mono);font-size:.66rem;color:var(--muted)}
+.tools-extra{margin:0 clamp(16px,3vw,40px) 56px;max-width:1200px;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tools-extra p{margin:0;font-size:.9rem;color:var(--ink-soft);flex:1;min-width:240px}
+.tools-extra .tagx{font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--clay)}
+.tools-extra a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -35,6 +39,10 @@ body{background:var(--paper)}
   <p>Chacun fait une chose, la fait bien, et garde tes données chez toi. Pas de compte, pas de serveur, pas de traceur.</p>
 </main>
 <main class="tools-grid"><a class="tool-card" href="/outils/video/"><span class="tool-num">01</span><h2>Montage vidéo</h2><p>Couper un extrait, poser des sous-titres et exporter — sans téléverser la vidéo.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/images/"><span class="tool-num">02</span><h2>Studio d&#x27;images</h2><p>Redimensionner, compresser, convertir et filigraner des centaines d&#x27;images en une fois.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/depenses/"><span class="tool-num">03</span><h2>Suivi des dépenses</h2><p>Voir où part ton argent, par catégorie, et rester dans ton budget.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/reunions/"><span class="tool-num">04</span><h2>Notes de réunion</h2><p>Enregistrer un call, puis en sortir le résumé, les décisions et les actions à faire.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/factures/"><span class="tool-num">05</span><h2>Générateur de factures</h2><p>Des factures propres et brandées en quelques secondes, avec le suivi des paiements.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/analytics/"><span class="tool-num">06</span><h2>Tableau de bord</h2><p>Importer tes métriques et voir les courbes, les écarts et les tendances au même endroit.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/crm/"><span class="tool-num">07</span><h2>CRM</h2><p>Gérer tes clients, suivre tes leads et faire avancer ton pipeline de vente.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/tendances/"><span class="tool-num">08</span><h2>Analyseur de tendances</h2><p>Importer les stats de tes contenus, repérer ce qui décolle et en faire des idées.</p><span class="tool-go">Ouvrir l'outil →</span></a><a class="tool-card" href="/outils/espace/"><span class="tool-num">09</span><h2>Espace de travail</h2><p>Notes, docs, tâches et bases de données — une alternative à Notion, sans les fonctions inutiles.</p><span class="tool-go">Ouvrir l'outil →</span></a></main>
+<div class="tools-extra">
+  <p><span class="tagx">hors série</span> — <b>Atelier d'images</b> : un chat qui transforme une phrase en image. C'est le seul outil qui parle à un serveur (Arli AI), avec ta clé, et il est réservé à ton usage.</p>
+  <a class="btn ghost" href="/gen/">Ouvrir l'atelier</a>
+</div>
 <p class="tools-foot">© 2026 Seinely — <a href="/">seinely.com</a></p>
 </body>
 </html>
