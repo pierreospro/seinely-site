@@ -104,6 +104,20 @@ body{overflow:hidden}
   border:1px dashed var(--line-strong);border-radius:var(--radius);padding:26px;text-align:center;color:var(--muted);font-size:.85rem;background:var(--paper-soft);
 }
 </style>
+<link rel="canonical" href="https://seinely.com/outils/espace/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seinely">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Espace de travail — outil Seinely">
+<meta property="og:description" content="Notes, docs, tâches et bases de données — une alternative à Notion, sans les fonctions inutiles.">
+<meta property="og:url" content="https://seinely.com/outils/espace/">
+<meta property="og:image" content="https://seinely.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Espace de travail — outil Seinely — Seinely">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seinely.com/assets/og-image.png">
 </head>
 <body>
 
@@ -140,9 +154,9 @@ body{overflow:hidden}
   </main>
 </div>
 
-<dialog id="dlgCol">
+<dialog id="dlgCol" aria-labelledby="dlgColTitle">
   <form method="dialog" id="colForm">
-    <div class="dlg-hd"><h2>Colonne</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-hd"><h2 id="dlgColTitle">Colonne</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-bd">
       <div class="field"><label for="colName">Nom</label><input id="colName" type="text" required></div>
       <div class="field"><label for="colType">Type</label>

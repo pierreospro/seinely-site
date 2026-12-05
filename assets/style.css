@@ -331,6 +331,7 @@ button{font:inherit;color:inherit}
 .prose a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
 .prose a:hover{color:var(--pine);text-decoration-color:var(--pine)}
 .fill{background:var(--paper-soft);border-bottom:1px dashed var(--line-strong);padding:0 4px;font-family:var(--mono);font-size:.82em;color:var(--ink-soft);white-space:nowrap}
+@media (max-width:560px){.fill{white-space:normal;overflow-wrap:anywhere;display:inline}}
 .notice{border:1px solid var(--line-strong);background:var(--paper-card);padding:16px 18px;margin-bottom:clamp(28px,4vw,44px);max-width:70ch}
 .notice p{margin:0;font-size:.88rem;line-height:1.55;color:var(--ink-soft)}
 .notice strong{font-weight:600}

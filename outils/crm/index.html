@@ -75,6 +75,20 @@
 .act-list .d{font-family:var(--mono);font-size:.68rem;color:var(--muted);margin-left:auto;white-space:nowrap}
 .act-list .empty-act{color:var(--muted);border-top:0}
 </style>
+<link rel="canonical" href="https://seinely.com/outils/crm/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seinely">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="CRM — outil Seinely">
+<meta property="og:description" content="Gérer tes clients, suivre tes leads et faire avancer ton pipeline de vente.">
+<meta property="og:url" content="https://seinely.com/outils/crm/">
+<meta property="og:image" content="https://seinely.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CRM — outil Seinely — Seinely">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seinely.com/assets/og-image.png">
 </head>
 <body>
 
@@ -146,7 +160,7 @@
 </main>
 
 <!-- dialogue lead -->
-<dialog id="dlgDeal">
+<dialog id="dlgDeal" aria-labelledby="dealTitle">
   <form method="dialog" id="dealForm">
     <div class="dlg-hd"><h2 id="dealTitle">Nouveau lead</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-bd">
@@ -184,7 +198,7 @@
 </dialog>
 
 <!-- dialogue contact -->
-<dialog id="dlgContact">
+<dialog id="dlgContact" aria-labelledby="contactTitle">
   <form method="dialog" id="contactForm">
     <div class="dlg-hd"><h2 id="contactTitle">Nouveau contact</h2><button class="iconbtn" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-bd">

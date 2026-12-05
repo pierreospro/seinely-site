@@ -4,6 +4,9 @@
    Aucune police embarquée : /assets/fonts/*.woff2 est servi par le site.
    ========================================================================== */
 
+/* [hidden] doit gagner contre les display:flex/grid des composants */
+[hidden]{display:none!important}
+
 @font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;
   src:url(/assets/fonts/instrument-serif-400-normal-latin.woff2) format('woff2');}
 @font-face{font-family:'Inter Tight';font-style:normal;font-weight:400;font-display:swap;
