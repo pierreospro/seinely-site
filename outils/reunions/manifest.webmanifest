@@ -1,0 +1,33 @@
+{
+  "name": "Notes de réunion — Seinely",
+  "short_name": "Notes de réunion",
+  "description": "Enregistrer un call, puis en sortir le résumé, les décisions et les actions à faire.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/outils/reunions/",
+  "scope": "/outils/reunions/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F2EEE4",
+  "theme_color": "#F2EEE4",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hors ligne — Seinely</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2EEE4">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+main.off{padding:clamp(30px,7vw,72px) clamp(16px,3vw,40px) 64px;max-width:760px}
+main.off h1{font-family:var(--serif);font-weight:400;font-size:clamp(2rem,5vw,3rem);line-height:1.05}
+main.off .lede{margin-top:14px;color:var(--ink-soft);max-width:56ch}
+main.off ul.off-list{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+main.off ul.off-list a{display:flex;align-items:center;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);text-decoration:none;font-size:.9rem}
+main.off ul.off-list a:hover{border-color:var(--pine)}
+main.off ul.off-list .n{font-family:var(--mono);font-size:.62rem;color:var(--muted);margin-right:10px}
+main.off .again{margin-top:26px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main.off .hint{max-width:56ch}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Hors ligne</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>données sur ton appareil</span>
+</header>
+<main class="off">
+  <h1>Pas de réseau, mais les outils sont là.</h1>
+  <p class="lede">Cette page a été gardée en mémoire par ton navigateur. Les neuf outils fonctionnent sans connexion : ils n’envoient rien et relisent simplement ce qui est déjà stocké sur cet appareil.</p>
+  <ul class="off-list">
+    <li><a href="/outils/video/"><span class="n">01</span>Montage vidéo</a></li>
+    <li><a href="/outils/images/"><span class="n">02</span>Studio d&#x27;images</a></li>
+    <li><a href="/outils/depenses/"><span class="n">03</span>Suivi des dépenses</a></li>
+    <li><a href="/outils/reunions/"><span class="n">04</span>Notes de réunion</a></li>
+    <li><a href="/outils/factures/"><span class="n">05</span>Générateur de factures</a></li>
+    <li><a href="/outils/analytics/"><span class="n">06</span>Tableau de bord</a></li>
+    <li><a href="/outils/crm/"><span class="n">07</span>CRM</a></li>
+    <li><a href="/outils/tendances/"><span class="n">08</span>Analyseur de tendances</a></li>
+    <li><a href="/outils/espace/"><span class="n">09</span>Espace de travail</a></li>
+  </ul>
+  <div class="again">
+    <button class="btn ghost" type="button" id="retry">Réessayer</button>
+    <span class="hint">La connexion revient ? Le réseau reprend la main dès le prochain chargement.</span>
+  </div>
+</main>
+<script>
+document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+</script>
+</body>
+</html>

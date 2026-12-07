@@ -1,0 +1,33 @@
+{
+  "name": "CRM — Seinely",
+  "short_name": "CRM",
+  "description": "Gérer tes clients, suivre tes leads et faire avancer ton pipeline de vente.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/outils/crm/",
+  "scope": "/outils/crm/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F2EEE4",
+  "theme_color": "#F2EEE4",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sauvegarde et restauration — Seinely</title>
+<meta name="description" content="Exporter les données des neuf outils Seinely dans un seul fichier, le chiffrer, puis le restaurer. Tout reste sur ton appareil.">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#F2EEE4">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+/* Page autonome : seuls les composants d'ui.css sont réutilisés, aucune
+   nouvelle couleur, aucun dégradé, rayon 2 px comme le reste du site. */
+main.wide{max-width:900px}
+.blk{border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:18px clamp(14px,3vw,22px);margin-top:18px}
+.blk > h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.35rem,3vw,1.7rem);line-height:1.2}
+.blk > h2 + p{margin-top:6px}
+.blk > * + *{margin-top:12px}
+.kicker{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+p.lede{color:var(--ink-soft);font-size:.9rem;max-width:64ch}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:620px){.duo{grid-template-columns:1fr}}
+label.lbl{display:block;font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.hint code{font-family:var(--mono);font-size:.72rem;background:var(--paper-soft);border:1px solid var(--line);border-radius:2px;padding:1px 4px}
+.note-inline{margin:0;padding:10px 12px;border:1px solid var(--line-strong);border-left-width:3px;border-radius:var(--radius);background:var(--paper-soft);font-size:.85rem;line-height:1.5}
+.note-inline.ok{border-left-color:var(--ok);background:var(--pine-wash);border-color:#CBDCC9}
+.note-inline.warn{border-left-color:#8A5B12;background:#F8F0DD;border-color:#E0CDA6}
+.note-inline.bad{border-left-color:var(--clay);background:var(--clay-wash);border-color:#E4C6B6}
+#bLive{margin:0;padding:0;font-size:.86rem;border:0;background:none}
+#bLive:not(.on){display:none}
+#bLive.on{padding:9px 12px;border:1px solid var(--line);border-left:3px solid var(--pine);border-radius:var(--radius);background:var(--paper-soft);color:var(--ink-soft)}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper)}
+.table tbody tr.off td{color:var(--muted)}
+.col-keys{width:5.5rem}
+@media (max-width:560px){.col-keys{display:none}}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mono-line{font-family:var(--mono);font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 4px}
+.meter__fill{display:block;height:100%;width:0;background:var(--pine);transition:width .2s var(--ease)}
+.meter__fill.warn{background:#8A5B12}
+.meter__fill.bad{background:var(--clay)}
+.hint.ok{color:var(--ok)}
+input[type=file]{width:100%;padding:6px;background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--radius);font-size:.82rem}
+input[type=file]::file-selector-button{font:inherit;font-size:.8rem;margin-right:10px;padding:6px 10px;min-height:24px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--card);color:var(--ink);cursor:pointer}
+input[type=file]::file-selector-button:hover{border-color:var(--muted)}
+/* Lien de retour : cible tactile de 24 px minimum (WCAG 2.5.8) */
+a.link{display:inline-flex;align-items:center;min-height:24px;padding:2px 0}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.82rem;margin:0}
+dl.facts dt{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+dl.facts dd{margin:0;color:var(--ink-soft)}
+</style>
+<link rel="canonical" href="https://seinely.com/sauvegarde/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seinely">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Sauvegarde et restauration — Seinely">
+<meta property="og:description" content="Exporter les données des neuf outils dans un seul fichier, le chiffrer, puis le restaurer. Tout reste sur ton appareil.">
+<meta property="og:url" content="https://seinely.com/sauvegarde/">
+<meta property="og:image" content="https://seinely.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sauvegarde et restauration — Seinely — Seinely">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seinely.com/assets/og-image.png">
+<script src="/assets/pwa.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Sauvegarde</span></a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>données sur ton appareil</span>
+  <a class="toplink" href="/outils/">Tous les outils</a>
+</header>
+
+<main class="wide">
+  <h1 class="page-title">Sauvegarde et restauration</h1>
+  <p class="page-sub">Les neuf outils rangent tout dans le stockage local de ce navigateur. Un seul fichier suffit pour emporter ces données ailleurs, ou les remettre en place après un nettoyage.</p>
+
+  <p id="bLive" role="status" aria-live="polite" aria-atomic="true"></p>
+
+  <section class="blk" aria-labelledby="h-export">
+    <h2 id="h-export">1. Ce qui sera exporté</h2>
+    <p class="lede">Inventaire lu à l’instant dans ce navigateur. Aucun envoi : le fichier est écrit par la page elle-même.</p>
+    <div class="tbl-wrap">
+      <table class="table">
+        <caption class="sr">Contenu actuel du stockage local, par outil</caption>
+        <thead>
+          <tr><th scope="col">Outil</th><th scope="col" class="num col-keys">Clés</th><th scope="col" class="num">Enregistrements</th></tr>
+        </thead>
+        <tbody id="bInvBody"></tbody>
+      </table>
+    </div>
+    <p class="mono-line" id="bInvSum"></p>
+    <p class="hint" id="bInvEmpty" hidden></p>
+
+    <div class="duo">
+      <div>
+        <label class="lbl" for="bPhrase">Phrase de secours (facultatif)</label>
+        <input type="password" id="bPhrase" autocomplete="new-password" spellcheck="false" aria-describedby="bPhraseHint">
+      </div>
+      <div>
+        <label class="lbl" for="bPhrase2">Confirmer la phrase</label>
+        <input type="password" id="bPhrase2" autocomplete="new-password" spellcheck="false" aria-describedby="bPhraseHint">
+      </div>
+    </div>
+    <p class="hint" id="bPhraseHint">Laisser vide : le fichier reste lisible en clair. Sinon, il est chiffré (AES-GCM 256, clé dérivée par PBKDF2-SHA256, 300 000 itérations). La phrase n’est enregistrée nulle part : sans elle, le fichier est définitivement illisible.</p>
+    <div class="actions">
+      <button class="btn" type="button" id="bExport">Exporter la sauvegarde</button>
+      <span class="mono-line">seinely-sauvegarde-AAAA-MM-JJ.json</span>
+    </div>
+    <p class="note-inline" id="bExportNote" hidden></p>
+  </section>
+
+  <section class="blk" aria-labelledby="h-restore">
+    <h2 id="h-restore">2. Restaurer un fichier</h2>
+    <p class="lede">Le fichier est vérifié avant tout : format, version, empreinte SHA-256, clés connues. Rien n’est écrit tant que tu n’as pas confirmé le récapitulatif.</p>
+    <label class="lbl" for="bFile">Fichier de sauvegarde (.json)</label>
+    <input type="file" id="bFile" accept=".json,application/json">
+    <div>
+      <label class="lbl" for="bPhraseRestore">Phrase de secours, si le fichier est chiffré</label>
+      <input type="password" id="bPhraseRestore" autocomplete="off" spellcheck="false" aria-describedby="bRestoreNote">
+    </div>
+    <p class="hint" id="bRestoreBusy" hidden>Lecture et vérification du fichier…</p>
+    <p class="note-inline" id="bRestoreNote" hidden></p>
+
+    <div id="bRecap" hidden>
+      <div class="tbl-wrap">
+        <table class="table">
+          <caption class="sr">Récapitulatif du fichier de sauvegarde</caption>
+          <thead>
+            <tr><th scope="col">Outil</th><th scope="col" class="num">Enregistrements</th><th scope="col" class="num col-keys">Clés</th></tr>
+          </thead>
+          <tbody id="bRecapBody"></tbody>
+        </table>
+      </div>
+      <p class="mono-line" id="bRecapMeta"></p>
+      <div class="actions">
+        <button class="btn" type="button" id="bDoRestore" disabled>Restaurer ces données…</button>
+        <button class="btn ghost" type="button" id="bCancel">Annuler</button>
+      </div>
+    </div>
+    <p class="hint">Avant d’écrire, l’état actuel est copié dans <code>seinely.__preRestore</code> : une restauration malheureuse reste réparable depuis la console du navigateur.</p>
+  </section>
+
+  <section class="blk" aria-labelledby="h-health">
+    <h2 id="h-health">3. Santé du stockage</h2>
+    <p class="lede">Le navigateur peut effacer ces données s’il manque de place. Cette mesure dit où tu en es, et permet de demander une protection.</p>
+    <p class="mono-line" id="bUsage">Mesure en cours…</p>
+    <div class="meter" id="bBar" role="progressbar" aria-label="Occupation du stockage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i class="meter__fill" id="bBarFill"></i></div>
+    <p class="note-inline" id="bHealthWarn" hidden></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="bPersist">Protéger mes données</button>
+      <span class="hint" id="bPersistState"></span>
+    </div>
+    <p class="note-inline" id="bHealthNote" hidden></p>
+    <dl class="facts">
+      <dt>Stockage</dt><dd>localStorage de ce navigateur, sur cet appareil uniquement.</dd>
+      <dt>Réseau</dt><dd>Aucune requête : cette page ne parle à aucun serveur.</dd>
+      <dt>Copie de sécurité</dt><dd>Une seule, la plus récente, dans <code>seinely.__preRestore</code>.</dd>
+    </dl>
+  </section>
+
+  <p class="hint" style="margin:18px 0 48px"><a class="link" href="/outils/">← Retour aux neuf outils</a></p>
+</main>
+
+<dialog id="bDlg" aria-labelledby="bDlgTitle">
+  <div class="dlg-hd"><h2 id="bDlgTitle">Remplacer les données actuelles ?</h2></div>
+  <div class="dlg-bd">
+    <p id="bDlgText"></p>
+    <p class="hint">Les données présentes dans les neuf outils seront écrasées. Une copie de l’état actuel est conservée dans le navigateur.</p>
+  </div>
+  <div class="dlg-ft">
+    <button class="btn ghost" type="button" id="bDlgCancel">Annuler</button>
+    <button class="btn" type="button" id="bDlgOk">Remplacer</button>
+  </div>
+</dialog>
+
+<noscript><p class="wide hint">Cette page a besoin de JavaScript : la sauvegarde est calculée dans le navigateur, sans serveur.</p></noscript>
+<script src="/assets/tool.js" defer></script>
+<script src="/assets/backup.js" defer></script>
+</body>
+</html>
