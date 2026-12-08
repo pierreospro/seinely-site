@@ -48,7 +48,7 @@
   background:var(--paper);border-top:1px solid var(--line);padding:12px 0;margin-top:8px;z-index:5}
 .bar .spacer{flex:1}
 
-#result{margin-top:26px;border-top:1px solid var(--line-strong);padding-top:22px}
+#result{margin-top:26px;border-top:1px solid var(--line-strong);padding-top:22px;min-width:0;overflow-wrap:anywhere}
 #result[hidden]{display:none}
 .scoreline{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
 .score{font-family:var(--serif);font-size:clamp(2.4rem,7vw,3.6rem);line-height:1;color:var(--pine);font-variant-numeric:tabular-nums}
@@ -63,7 +63,7 @@
 .kpis .v.ok{color:var(--ok)}
 .kpis .v.no{color:var(--clay)}
 
-table.audit{width:100%;border-collapse:collapse;font-size:.84rem;margin-bottom:20px}
+table.audit{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.84rem;margin-bottom:20px;min-width:0}
 table.audit th{background:var(--paper-soft);text-align:left;padding:7px 9px;font-family:var(--mono);
   font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
 table.audit td{border-bottom:1px solid var(--line);padding:7px 9px;vertical-align:top;line-height:1.4}
