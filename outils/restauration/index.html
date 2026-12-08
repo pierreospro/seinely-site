@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit restaurant — Seinely</title>
+<meta name="description" content="Grille d'audit pour la présence en ligne d'un restaurant : fiche Google, site, avis, conversion. Score pondéré et rapport générés.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+.app{padding:clamp(16px,2.4vw,32px) clamp(16px,3vw,40px) 72px;max-width:1180px}
+.head-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.head-row>div:first-child{flex:1;min-width:260px}
+.page-title{font-family:var(--serif);font-weight:400;font-size:clamp(1.7rem,4vw,2.1rem);line-height:1.1}
+.page-sub{color:var(--ink-soft);max-width:62ch;margin-top:6px;font-size:.92rem}
+
+.ident{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;
+  border:1px solid var(--line);background:var(--card);border-radius:var(--radius);padding:14px 16px;margin-bottom:22px}
+.field{display:grid;gap:5px}
+.field label{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.field input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);min-height:32px}
+.field input:focus-visible{outline:2px solid var(--pine);outline-offset:1px}
+
+.grp{margin-bottom:22px}
+.grp h2{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;
+  font-weight:400;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:0}
+.crit{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;
+  padding:11px 0;border-bottom:1px solid var(--line)}
+.crit:last-child{border-bottom:0}
+.crit .lbl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.crit .w{font-family:var(--mono);font-size:.6rem;color:var(--muted);border:1px solid var(--line);
+  border-radius:2px;padding:1px 5px;white-space:nowrap}
+.crit .what{font-size:.9rem;font-weight:500}
+.crit .how{font-size:.78rem;color:var(--muted);margin-top:3px;max-width:70ch;line-height:1.45}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;flex:0 0 auto}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:30px;
+  padding:0 10px;font-family:var(--mono);font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);background:var(--paper);border-left:1px solid var(--line);transition:background .12s var(--ease),color .12s var(--ease)}
+.seg label:first-child span{border-left:0}
+.seg input:checked+span{background:var(--paper-soft);color:var(--ink);font-weight:600}
+.seg input[value="ok"]:checked+span{background:var(--pine-wash);color:var(--pine)}
+.seg input[value="ko"]:checked+span{background:var(--clay-wash);color:var(--clay)}
+.seg input:focus-visible+span{outline:2px solid var(--pine);outline-offset:-2px}
+
+.bar{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  background:var(--paper);border-top:1px solid var(--line);padding:12px 0;margin-top:8px;z-index:5}
+.bar .spacer{flex:1}
+
+#result{margin-top:26px;border-top:1px solid var(--line-strong);padding-top:22px}
+#result[hidden]{display:none}
+.scoreline{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.score{font-family:var(--serif);font-size:clamp(2.4rem,7vw,3.6rem);line-height:1;color:var(--pine);font-variant-numeric:tabular-nums}
+.score[data-band="moyen"]{color:#8A6A1F}
+.score[data-band="faible"]{color:var(--clay)}
+.verdict{font-size:.92rem;color:var(--ink-soft);max-width:52ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:20px}
+.kpis div{background:var(--card);padding:12px 14px}
+.kpis .t{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.kpis .v{font-family:var(--mono);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.kpis .v.ok{color:var(--ok)}
+.kpis .v.no{color:var(--clay)}
+
+table.audit{width:100%;border-collapse:collapse;font-size:.84rem;margin-bottom:20px}
+table.audit th{background:var(--paper-soft);text-align:left;padding:7px 9px;font-family:var(--mono);
+  font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+table.audit td{border-bottom:1px solid var(--line);padding:7px 9px;vertical-align:top;line-height:1.4}
+table.audit .badge{font-family:var(--mono);font-size:.58rem;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+table.audit .b-ok{color:var(--ok);border-color:var(--ok)}
+table.audit .b-ko{color:var(--clay);border-color:var(--clay)}
+table.audit .b-nv{color:var(--muted);border-color:var(--line-strong)}
+
+.out{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+@media (max-width:820px){.out{grid-template-columns:1fr}}
+.out .field label{display:flex;gap:8px;align-items:baseline}
+.out textarea{font-family:var(--mono);font-size:.78rem;line-height:1.5;padding:10px;min-height:280px;
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--card);resize:vertical;color:var(--ink-soft)}
+.out textarea:focus-visible{outline:2px solid var(--pine);outline-offset:1px}
+.hint{font-family:var(--sans);font-size:.68rem;letter-spacing:0;text-transform:none;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:560px){
+  .crit{grid-template-columns:1fr}
+  .seg{justify-self:start}
+  .bar .btn{flex:1}
+}
+@media print{
+  .top,.bar,#result .out,.ident,.grp,.head-row .page-sub{display:none!important}
+  body{background:#fff}
+  .score{color:#000}
+}
+</style>
+<link rel="canonical" href="https://seinely.com/outils/restauration/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seinely">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Audit restaurant — outil Seinely">
+<meta property="og:description" content="Grille d&#x27;audit terrain pour la présence en ligne d&#x27;un restaurant : fiche Google, site, avis, conversion. Score pondéré et rapport générés.">
+<meta property="og:url" content="https://seinely.com/outils/restauration/">
+<meta property="og:image" content="https://seinely.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Audit restaurant — outil Seinely — Seinely">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seinely.com/assets/og-image.png">
+<link rel="manifest" href="/outils/restauration/manifest.webmanifest">
+<script src="/assets/pwa.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Audit resto</span></a>
+  <a class="toplink" href="/outils/">Tous les outils</a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+  <div class="head-row">
+    <div>
+      <h1 class="page-title">Audit restaurant</h1>
+      <p class="page-sub">Douze points, pondérés selon ce qui fait réellement entrer du monde. Tu observes sur place ou en ligne, tu coches, le score et le message de prospection se génèrent tout seuls.</p>
+    </div>
+  </div>
+
+  <div class="ident">
+    <div class="field">
+      <label for="fName">Nom du restaurant</label>
+      <input id="fName" type="text" autocomplete="off" placeholder="Le Petit Comptoir">
+    </div>
+    <div class="field">
+      <label for="fCity">Ville</label>
+      <input id="fCity" type="text" autocomplete="off" placeholder="Rouen">
+    </div>
+    <div class="field">
+      <label for="fSite">Site (si existant)</label>
+      <input id="fSite" type="url" autocomplete="off" placeholder="https://…">
+    </div>
+    <div class="field">
+      <label for="fGbp">Fiche Google (si trouvée)</label>
+      <input id="fGbp" type="url" autocomplete="off" placeholder="https://maps.google.com/…">
+    </div>
+  </div>
+
+  <form id="form">
+    <div id="groups"></div>
+  </form>
+
+  <div class="bar">
+    <button class="btn" id="btnScore" type="button">Calculer le score</button>
+    <button class="btn ghost" id="btnReset" type="button">Tout remettre à zéro</button>
+    <span class="spacer"></span>
+    <span class="hint" id="progress">0 / 12 points vérifiés</span>
+  </div>
+
+  <section id="result" hidden aria-labelledby="resTitle">
+    <h2 id="resTitle" class="sr">Résultat de l'audit</h2>
+    <div class="scoreline">
+      <div class="score" id="scoreVal" data-band="faible">—</div>
+      <p class="verdict" id="verdict"></p>
+    </div>
+    <div class="kpis" id="kpis" aria-live="polite" aria-atomic="true"></div>
+    <table class="audit">
+      <caption class="sr">Détail des douze points audités</caption>
+      <thead><tr><th scope="col">Point</th><th scope="col">Statut</th><th scope="col">Poids</th><th scope="col">Ce qu'on vend</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="out">
+      <div class="field">
+        <label for="outMsg">Message de prospection <span class="hint">— à copier tel quel</span></label>
+        <textarea id="outMsg" readonly aria-describedby="copyState"></textarea>
+      </div>
+      <div class="field">
+        <label for="outRep">Rapport d'audit <span class="hint">— Markdown</span></label>
+        <textarea id="outRep" readonly></textarea>
+      </div>
+    </div>
+    <div class="bar" style="position:static;border-top:0">
+      <button class="btn" id="btnCopyMsg" type="button">Copier le message</button>
+      <button class="btn ghost" id="btnCopyRep" type="button">Copier le rapport</button>
+      <button class="btn ghost" id="btnDl" type="button">Télécharger .md</button>
+      <button class="btn ghost" id="btnPrint" type="button">Imprimer / PDF</button>
+    </div>
+    <p class="sr" id="copyState" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<script src="/assets/tool.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* Chaque critère porte un poids : la somme fait exactement 100.
+     Le poids reflète l'effet mesuré sur l'entrée de clientèle, pas la facilité
+     à le corriger. Un « non vérifié » sort du calcul au lieu de compter faux,
+     sinon un audit fait en dix minutes noterait tous les restos pareil. */
+  var CRITERIA = [
+    { id: 'gbp', w: 12, grp: 'Visibilité Google', what: 'Fiche Google revendiquée et complète',
+      how: 'Cherche « [nom] [ville] » sur Maps. Fiche absente, non revendiquée ou sans catégorie = KO.',
+      sell: 'Création/réclamation de la fiche, catégories, description, messagerie activée.' },
+    { id: 'hours', w: 8, grp: 'Visibilité Google', what: 'Horaires à jour, jours fériés compris',
+      how: 'Compare les horaires affichés à la porte du restaurant. Un écart = KO.',
+      sell: 'Mise à jour des horaires et des exceptions (fermetures, fêtes).' },
+    { id: 'photos', w: 8, grp: 'Visibilité Google', what: 'Huit photos minimum, récentes',
+      how: 'Compte les photos de la fiche et regarde la date des dernières.',
+      sell: 'Shooting salle/plats/façade, publication et rotation trimestrielle.' },
+    { id: 'menu', w: 10, grp: 'Visibilité Google', what: 'Menu lisible en ligne (texte, mobile)',
+      how: 'Ouvre la fiche sur téléphone : un PDF scanné ou une photo floue = KO.',
+      sell: 'Menu en HTML, à jour, avec prix et allergènes.' },
+    { id: 'mobile', w: 12, grp: 'Site', what: 'Site utilisable sur téléphone',
+      how: 'Ouvre le site en 390 px : zoom obligatoire, menu caché ou bouton sous 24 px = KO.',
+      sell: 'Refonte responsive, navigation par pouce, boutons 44 px.' },
+    { id: 'speed', w: 8, grp: 'Site', what: 'Chargement sous 3 s',
+      how: 'PageSpeed Insights sur l’URL mobile. LCP > 3 s = KO.',
+      sell: 'Compression des images, cache, hébergement statique.' },
+    { id: 'direct', w: 11, grp: 'Site', what: 'Réservation ou commande directe',
+      how: 'Existe-t-il un moyen de réserver/commander sans passer par une plateforme à commission ?',
+      sell: 'Formulaire de réservation et commande directe (WhatsApp ou paiement en ligne).' },
+    { id: 'volume', w: 6, grp: 'Avis', what: 'Volume d’avis suffisant (50+)',
+      how: 'Compte les avis Google. Moins de 50 sur un restaurant établi = KO.',
+      sell: 'Campagne d’avis : cartes QR en salle, relance par SMS après service.' },
+    { id: 'replies', w: 6, grp: 'Avis', what: 'Réponses aux avis récents',
+      how: 'Ouvre les cinq derniers avis : aucun retour du gérant = KO.',
+      sell: 'Réponses sous 48 h, modèles pour avis négatifs, veille hebdomadaire.' },
+    { id: 'qr', w: 4, grp: 'Conversion', what: 'Point d’entrée en salle (QR, chevalet)',
+      how: 'Y a-t-il un support physique qui mène à la fiche ou au menu ?',
+      sell: 'Chevalets de table, affiche vitrine, QR menu + avis.' },
+    { id: 'social', w: 6, grp: 'Conversion', what: 'Réseau social actif (1 post/semaine)',
+      how: 'Dernière publication Instagram/Facebook : plus de 3 semaines = KO.',
+      sell: 'Trois posts par semaine, banque de visuels, réponses en DM.' },
+    { id: 'list', w: 9, grp: 'Conversion', what: 'Liste client captée (email ou SMS)',
+      how: 'Existe-t-il une façon de laisser son contact et d’être relancé ?',
+      sell: 'Carte de fidélité, formulaire de contact, newsletter mensuelle.' }
+  ];
+
+  var GROUPS = ['Visibilité Google', 'Site', 'Avis', 'Conversion'];
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), groups = $('groups'), result = $('result');
+
+  /* --- rendu de la grille (une fois) --- */
+  GROUPS.forEach(function (g) {
+    var sec = document.createElement('section');
+    sec.className = 'grp';
+    var h = document.createElement('h2');
+    h.textContent = g + ' — ' + CRITERIA.filter(function (c) { return c.grp === g; })
+      .reduce(function (a, c) { return a + c.w; }, 0) + ' points';
+    sec.appendChild(h);
+    CRITERIA.filter(function (c) { return c.grp === g; }).forEach(function (c) {
+      var row = document.createElement('div');
+      row.className = 'crit';
+
+      var left = document.createElement('div');
+      var lbl = document.createElement('div');
+      lbl.className = 'lbl';
+      var what = document.createElement('span');
+      what.className = 'what';
+      what.id = 'lbl-' + c.id;
+      what.textContent = c.what;
+      var w = document.createElement('span');
+      w.className = 'w';
+      w.textContent = c.w + ' pts';
+      lbl.appendChild(what); lbl.appendChild(w);
+      var how = document.createElement('p');
+      how.className = 'how';
+      how.textContent = c.how;
+      left.appendChild(lbl); left.appendChild(how);
+
+      var seg = document.createElement('div');
+      seg.className = 'seg';
+      seg.setAttribute('role', 'radiogroup');
+      seg.setAttribute('aria-labelledby', 'lbl-' + c.id);
+      [['ok', 'OK'], ['ko', 'KO'], ['nv', '?']].forEach(function (o) {
+        var lab = document.createElement('label');
+        var inp = document.createElement('input');
+        inp.type = 'radio';
+        inp.name = c.id;
+        inp.value = o[0];
+        if (o[0] === 'nv') inp.checked = true;
+        var sp = document.createElement('span');
+        sp.textContent = o[1];
+        lab.appendChild(inp); lab.appendChild(sp);
+        seg.appendChild(lab);
+      });
+
+      row.appendChild(left); row.appendChild(seg);
+      sec.appendChild(row);
+    });
+    groups.appendChild(sec);
+  });
+
+  /* --- lecture des réponses --- */
+  function read() {
+    return CRITERIA.map(function (c) {
+      var el = form.querySelector('input[name="' + c.id + '"]:checked');
+      return { c: c, state: el ? el.value : 'nv' };
+    });
+  }
+
+  function progress() {
+    var n = read().filter(function (r) { return r.state !== 'nv'; }).length;
+    $('progress').textContent = n + ' / ' + CRITERIA.length + ' points vérifiés';
+    return n;
+  }
+  form.addEventListener('change', progress);
+
+  /* --- calcul + rendu du rapport --- */
+  function compute() {
+    var rows = read();
+    var max = 0, got = 0, nv = 0, ko = 0, ok = 0;
+    rows.forEach(function (r) {
+      if (r.state === 'nv') { nv++; return; }
+      max += r.c.w;
+      if (r.state === 'ok') { got += r.c.w; ok++; } else { ko++; }
+    });
+    var score = max ? Math.round((got / max) * 100) : 0;
+    return { rows: rows, score: score, max: max, got: got, nv: nv, ko: ko, ok: ok };
+  }
+
+  function band(score, nv) {
+    if (nv >= 5) return ['faible', 'Pas assez d’observations : il manque ' + nv + ' points pour un score fiable. Le score affiché porte sur le reste.'];
+    if (score >= 80) return ['haut', 'Solide. Reste à consolider les points faibles, pas à tout refaire.'];
+    if (score >= 55) return ['moyen', 'Base correcte mais trois ou quatre trous laissent filer des clients chaque semaine.'];
+    return ['faible', 'La présence en ligne coûte plus de clients qu’elle n’en apporte aujourd’hui.'];
+  }
+
+  function buildMessage(d) {
+    var name = $('fName').value.trim() || 'votre restaurant';
+    var city = $('fCity').value.trim();
+    var misses = d.rows.filter(function (r) { return r.state === 'ko'; });
+    var L = [];
+    L.push('Bonjour,');
+    L.push('');
+    L.push('Je suis passé devant ' + name + (city ? ' à ' + city : '') + ' et j’ai regardé ce que donne votre présence en ligne. Voilà ce que j’ai relevé :');
+    L.push('');
+    if (misses.length) {
+      misses.slice(0, 4).forEach(function (r) {
+        L.push('— ' + r.c.what + ' : ' + r.c.how.split('.')[0].toLowerCase() + '.');
+      });
+    }
+    L.push('');
+    L.push(d.max ? 'Au total, ' + d.got + ' points sur ' + d.max + ' là où c’est vérifiable.' : 'Je n’ai pas encore tout vérifié.');
+    L.push('');
+    L.push('Concrètement, les deux premiers chantiers seraient :');
+    var firsts = (misses.length ? misses : d.rows).slice(0, 2);
+    firsts.forEach(function (r, i) { L.push((i + 1) + '. ' + r.c.sell); });
+    L.push('');
+    L.push('Je peux vous montrer ce que ça donne sur votre fiche en dix minutes, sans engagement. Vous me dites si ça vaut le coup.');
+    L.push('');
+    L.push('Bonne continuation,');
+    return L.join('\n');
+  }
+
+  function buildReport(d) {
+    var name = $('fName').value.trim() || '(restaurant non renseigné)';
+    var city = $('fCity').value.trim();
+    var site = $('fSite').value.trim();
+    var gbp = $('fGbp').value.trim();
+    var b = band(d.score, d.nv);
+    var L = [];
+    L.push('# Audit présence en ligne — ' + name + (city ? ' (' + city + ')' : ''));
+    L.push('');
+    L.push('*Audit Seinely — ' + new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) + '*');
+    L.push('');
+    if (site) L.push('- Site : ' + site);
+    if (gbp) L.push('- Fiche Google : ' + gbp);
+    L.push('');
+    L.push('## Score : ' + d.score + ' / 100');
+    L.push('');
+    L.push(b[1]);
+    L.push('');
+    L.push('| Point | Statut | Poids | Ce qu’on propose |');
+    L.push('|---|---|---|---|');
+    d.rows.forEach(function (r) {
+      var s = r.state === 'ok' ? 'OK' : (r.state === 'ko' ? 'À corriger' : 'non vérifié');
+      L.push('| ' + r.c.what + ' | ' + s + ' | ' + r.c.w + ' | ' + r.c.sell + ' |');
+    });
+    L.push('');
+    L.push('## Priorités');
+    L.push('');
+    var prio = d.rows.filter(function (r) { return r.state === 'ko'; })
+      .sort(function (a, b2) { return b2.c.w - a.c.w; }).slice(0, 3);
+    if (!prio.length) {
+      L.push('Aucun point critique relevé sur les critères vérifiés.');
+    } else {
+      prio.forEach(function (r, i) { L.push((i + 1) + '. **' + r.c.what + '** (' + r.c.w + ' pts) — ' + r.c.sell); });
+    }
+    L.push('');
+    L.push('---');
+    L.push('');
+    L.push('Points non vérifiés : ' + d.nv + ' / ' + CRITERIA.length + '. Un score sans ces points n’est pas comparable à un audit complet.');
+    return L.join('\n');
+  }
+
+  function render() {
+    var d = compute();
+    var b = band(d.score, d.nv);
+    var sv = $('scoreVal');
+    sv.textContent = d.max ? d.score : '—';
+    sv.setAttribute('data-band', b[0]);
+    $('verdict').textContent = b[1];
+
+    $('kpis').innerHTML = [
+      ['Points OK', d.ok, 'ok'],
+      ['À corriger', d.ko, 'no'],
+      ['Non vérifiés', d.nv, ''],
+      ['Poids couvert', d.max + ' / 100', '']
+    ].map(function (k) {
+      return '<div><div class="t">' + k[0] + '</div><div class="v ' + k[2] + '">' + k[1] + '</div></div>';
+    }).join('');
+
+    $('rows').innerHTML = d.rows.map(function (r) {
+      var cls = r.state === 'ok' ? 'b-ok' : (r.state === 'ko' ? 'b-ko' : 'b-nv');
+      var t = r.state === 'ok' ? 'OK' : (r.state === 'ko' ? 'À corriger' : 'Non vérifié');
+      return '<tr><td>' + S.esc(r.c.what) + '</td><td><span class="badge ' + cls + '">' + t +
+        '</span></td><td class="mono">' + r.c.w + '</td><td>' + S.esc(r.c.sell) + '</td></tr>';
+    }).join('');
+
+    $('outMsg').value = buildMessage(d);
+    $('outRep').value = buildReport(d);
+    result.hidden = false;
+  }
+
+  $('btnScore').addEventListener('click', function () {
+    render();
+    result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('copyState').textContent = 'Audit calculé : ' + $('scoreVal').textContent + ' sur 100.';
+  });
+
+  $('btnReset').addEventListener('click', function () {
+    CRITERIA.forEach(function (c) { form.querySelector('input[name="' + c.id + '"][value="nv"]').checked = true; });
+    ['fName', 'fCity', 'fSite', 'fGbp'].forEach(function (id) { $(id).value = ''; });
+    result.hidden = true;
+    progress();
+    $('fName').focus();
+  });
+
+  /* copie : navigator.clipboard exige un contexte sécurisé ; on retombe sur
+     execCommand pour que ça marche aussi en ouverture locale (file://). */
+  function copy(text, label) {
+    function done() { $('copyState').textContent = label + ' copié.'; S.toast(label + ' copié.'); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { legacy(); });
+    } else { legacy(); }
+    function legacy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (e) { $('copyState').textContent = 'Copie refusée par le navigateur.'; }
+      ta.remove();
+    }
+  }
+
+  $('btnCopyMsg').addEventListener('click', function () { copy($('outMsg').value, 'Message'); });
+  $('btnCopyRep').addEventListener('click', function () { copy($('outRep').value, 'Rapport'); });
+
+  $('btnDl').addEventListener('click', function () {
+    var slug = ($('fName').value.trim() || 'restaurant').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    S.dl(new Blob([$('outRep').value], { type: 'text/markdown;charset=utf-8' }),
+         'audit-' + slug + '.md');
+  });
+
+  $('btnPrint').addEventListener('click', function () { window.print(); });
+
+  progress();
+})();
+</script>
+
+</body>
+</html>

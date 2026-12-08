@@ -1,0 +1,33 @@
+{
+  "name": "Audit restaurant — Seinely",
+  "short_name": "Audit restaurant",
+  "description": "Grille d'audit terrain pour la présence en ligne d'un restaurant : fiche Google, site, avis, conversion. Score pondéré et rapport générés.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/outils/restauration/",
+  "scope": "/outils/restauration/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F2EEE4",
+  "theme_color": "#F2EEE4",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

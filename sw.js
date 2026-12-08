@@ -25,7 +25,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = "47c0e57a2d5c";
+const VERSION = "7887321be87d";
 const PRECACHE = [
   "/",
   "/offline.html",
@@ -74,7 +74,9 @@ const PRECACHE = [
   "/outils/tendances/",
   "/outils/tendances/manifest.webmanifest",
   "/outils/espace/",
-  "/outils/espace/manifest.webmanifest"
+  "/outils/espace/manifest.webmanifest",
+  "/outils/restauration/",
+  "/outils/restauration/manifest.webmanifest"
 ];
 
 const CACHE = 'seinely-' + VERSION;          // précache : versionné
