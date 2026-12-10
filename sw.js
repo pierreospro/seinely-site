@@ -25,7 +25,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = "0b084c54f89e";
+const VERSION = "4796ebf1c859";
 const PRECACHE = [
   "/",
   "/offline.html",
@@ -43,20 +43,14 @@ const PRECACHE = [
   "/assets/icon-192.png",
   "/assets/icon-512.png",
   "/assets/icon-maskable-512.png",
-  "/assets/fonts/instrument-serif-400-italic-latin-ext.woff2",
-  "/assets/fonts/instrument-serif-400-italic-latin.woff2",
-  "/assets/fonts/instrument-serif-400-normal-latin-ext.woff2",
-  "/assets/fonts/instrument-serif-400-normal-latin.woff2",
-  "/assets/fonts/inter-tight-400-normal-latin-ext.woff2",
-  "/assets/fonts/inter-tight-400-normal-latin.woff2",
-  "/assets/fonts/inter-tight-500-normal-latin-ext.woff2",
-  "/assets/fonts/inter-tight-500-normal-latin.woff2",
-  "/assets/fonts/inter-tight-600-normal-latin-ext.woff2",
-  "/assets/fonts/inter-tight-600-normal-latin.woff2",
-  "/assets/fonts/jetbrains-mono-400-normal-latin-ext.woff2",
-  "/assets/fonts/jetbrains-mono-400-normal-latin.woff2",
-  "/assets/fonts/jetbrains-mono-500-normal-latin-ext.woff2",
-  "/assets/fonts/jetbrains-mono-500-normal-latin.woff2",
+  "/assets/fonts/ibm-plex-mono-400-normal-latin-ext.woff2",
+  "/assets/fonts/ibm-plex-mono-400-normal-latin.woff2",
+  "/assets/fonts/ibm-plex-sans-400-normal-latin-ext.woff2",
+  "/assets/fonts/ibm-plex-sans-400-normal-latin.woff2",
+  "/assets/fonts/ibm-plex-serif-400-italic-latin-ext.woff2",
+  "/assets/fonts/ibm-plex-serif-400-italic-latin.woff2",
+  "/assets/fonts/ibm-plex-serif-400-normal-latin-ext.woff2",
+  "/assets/fonts/ibm-plex-serif-400-normal-latin.woff2",
   "/outils/video/",
   "/outils/video/manifest.webmanifest",
   "/outils/images/",
