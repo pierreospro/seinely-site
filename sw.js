@@ -25,7 +25,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = "4796ebf1c859";
+const VERSION = "5ce3b54300ce";
 const PRECACHE = [
   "/",
   "/offline.html",
@@ -43,14 +43,22 @@ const PRECACHE = [
   "/assets/icon-192.png",
   "/assets/icon-512.png",
   "/assets/icon-maskable-512.png",
+  "/assets/fonts/archivo-expanded-400-normal-latin-ext.woff2",
+  "/assets/fonts/archivo-expanded-400-normal-latin.woff2",
+  "/assets/fonts/archivo-expanded-500-normal-latin-ext.woff2",
+  "/assets/fonts/archivo-expanded-500-normal-latin.woff2",
+  "/assets/fonts/archivo-expanded-700-normal-latin-ext.woff2",
+  "/assets/fonts/archivo-expanded-700-normal-latin.woff2",
+  "/assets/fonts/fraunces-400-italic-latin-ext.woff2",
+  "/assets/fonts/fraunces-400-italic-latin.woff2",
+  "/assets/fonts/fraunces-400-normal-latin-ext.woff2",
+  "/assets/fonts/fraunces-400-normal-latin.woff2",
   "/assets/fonts/ibm-plex-mono-400-normal-latin-ext.woff2",
   "/assets/fonts/ibm-plex-mono-400-normal-latin.woff2",
-  "/assets/fonts/ibm-plex-sans-400-normal-latin-ext.woff2",
-  "/assets/fonts/ibm-plex-sans-400-normal-latin.woff2",
-  "/assets/fonts/ibm-plex-serif-400-italic-latin-ext.woff2",
-  "/assets/fonts/ibm-plex-serif-400-italic-latin.woff2",
-  "/assets/fonts/ibm-plex-serif-400-normal-latin-ext.woff2",
-  "/assets/fonts/ibm-plex-serif-400-normal-latin.woff2",
+  "/assets/fonts/instrument-sans-400-italic-latin-ext.woff2",
+  "/assets/fonts/instrument-sans-400-italic-latin.woff2",
+  "/assets/fonts/instrument-sans-400-normal-latin-ext.woff2",
+  "/assets/fonts/instrument-sans-400-normal-latin.woff2",
   "/outils/video/",
   "/outils/video/manifest.webmanifest",
   "/outils/images/",

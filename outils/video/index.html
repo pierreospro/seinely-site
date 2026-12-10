@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="tk-brutalist-tech">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -387,7 +387,7 @@ function drawFrame(ctx, w, h, t) {
   const c = activeCue(t);
   if (!c || !c.text.trim()) return;
   const fs = Math.round(h * 0.055);
-  ctx.font = `600 ${fs}px 'IBM Plex Sans', system-ui, sans-serif`;
+  ctx.font = `600 ${fs}px 'IBM Plex Mono', ui-monospace, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
