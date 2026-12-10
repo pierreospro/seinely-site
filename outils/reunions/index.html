@@ -148,7 +148,7 @@ details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-heigh
   <!-- ENREGISTREMENT -->
   <section class="view" id="view-record" hidden>
     <div class="head-row">
-      <div><h1 class="page-title">Nouvelle réunion</h1></div>
+      <div><h1 class="page-title" id="recTitle">Nouvelle réunion</h1></div>
       <div class="toolbar"><button class="btn ghost" id="btnCancel">Annuler</button></div>
     </div>
 
@@ -194,6 +194,7 @@ details .body{padding:14px 16px;white-space:pre-wrap;font-size:.84rem;line-heigh
     <div class="head-row" style="margin-bottom:6px">
       <div class="toolbar"><button class="btn ghost" id="btnBack">← Retour</button></div>
       <div class="toolbar" style="margin-left:auto">
+        <button class="btn ghost" id="btnEditMeeting">Modifier</button>
         <button class="btn ghost" id="btnExportMd">Exporter en Markdown</button>
         <button class="btn ghost" id="btnDelete">Supprimer</button>
       </div>
@@ -515,9 +516,33 @@ function banner(msg) {
 }
 
 /* ---------- sauvegarde ---------- */
+/* `editingMeeting` non nul = on modifie une réunion existante au lieu d'en créer
+   une : même formulaire, mêmes champs, mais on écrase l'enregistrement d'origine
+   et on réanalyse les notes. Les actions déjà cochées sont conservées (sinon une
+   correction de virgule décocherait le travail fait). */
+let editingMeeting = null;
+
 async function saveMeeting() {
   const notes = $('#mNotes').value.trim();
   const title = $('#mTitle').value.trim() || 'Réunion du ' + S.date($('#mDate').value || S.today());
+  if (editingMeeting) {
+    const m = editingMeeting;
+    m.title = title;
+    m.date = $('#mDate').value || m.date || S.today();
+    m.people = $('#mPeople').value.trim();
+    m.notes = notes;
+    const a = analyse(notes, m.people, m.date);
+    const kept = (m.actions || []).filter(x => x.done);
+    m.decisions = a.decisions;
+    m.actions = a.actions.filter(x => !kept.some(k => k.text === x.text)).concat(kept);
+    m.summary = summarize(m);
+    m.updated = new Date().toISOString();
+    save();
+    editingMeeting = null;
+    renderList(); openDetail(m.id);
+    S.toast('Réunion mise à jour');
+    return;
+  }
   if (!notes && !audioBlob) { S.toast('Rien à enregistrer : ajoute des notes ou un audio'); return; }
   const m = {
     id: S.uid(),
@@ -615,13 +640,43 @@ Action : préparer les maquettes de la page tarifs pour jeudi.`;
 }
 
 /* ---------- événements ---------- */
-$('#btnNew').onclick = $('#btnNew2').onclick = () => {
-  $('#mTitle').value = ''; $('#mDate').value = S.today(); $('#mPeople').value = '';
-  $('#mNotes').value = ''; $('#recState').textContent = 'prêt'; $('#micBanner').hidden = true;
+/* Un seul point d'entrée pour le formulaire : création (m absent) ou modification. */
+function openRecord(m) {
+  editingMeeting = m || null;
+  $('#mTitle').value = m ? (m.title || '') : '';
+  $('#mDate').value = m ? (m.date || S.today()) : S.today();
+  $('#mPeople').value = m ? (m.people || '') : '';
+  $('#mNotes').value = m ? (m.notes || '') : '';
+  $('#recState').textContent = 'prêt';
+  $('#micBanner').hidden = true;
   $('#trHint').textContent = '';
+  // Pas d'enregistrement audio pendant une modification : cela créerait un
+  // second audio pour la même réunion sans remplacement clair de l'ancien.
+  $('#recCard').hidden = !!m;
+  $('#recTitle').textContent = m ? 'Modifier la réunion' : 'Nouvelle réunion';
+  $('#btnSave').textContent = m ? 'Enregistrer les modifications' : 'Analyser et enregistrer';
   show('record');
+  setTimeout(() => $('#mTitle').focus(), 30);
+}
+
+/* Suppression : confirmation obligatoire. Une réunion peut porter un audio
+   irremplaçable ; la croix de la liste agissait jusqu'ici au premier clic. */
+function askDeleteMeeting(m) {
+  if (!m) return false;
+  const extra = m.audio ? ' L’audio enregistré sera perdu.' : '';
+  if (!confirm(`Supprimer « ${m.title || 'cette réunion'} » ?${extra} Cette action est définitive.`)) return false;
+  state.meetings = state.meetings.filter(x => x.id !== m.id);
+  save();
+  try { idb.del(m.id); } catch (e) { /* audio déjà absent : rien à faire */ }
+  return true;
+}
+
+$('#btnNew').onclick = $('#btnNew2').onclick = () => openRecord(null);
+$('#btnCancel').onclick = () => {
+  if (recorder && recorder.state !== 'inactive') stopRecording();
+  editingMeeting = null;
+  show('list');
 };
-$('#btnCancel').onclick = () => { if (recorder && recorder.state !== 'inactive') stopRecording(); show('list'); };
 $('#btnRec').onclick = startRecording;
 $('#btnStop').onclick = stopRecording;
 $('#btnPause').onclick = togglePause;
@@ -634,10 +689,11 @@ $('#btnBack').onclick = () => { renderList(); show('list'); };
 $('#btnSample').onclick = sample;
 $('#btnExportMd').onclick = () => S.dl(new Blob([toMarkdown(current)], { type: 'text/markdown;charset=utf-8' }), `${current.title.replace(/[^\w\-]+/g, '-').toLowerCase() || 'reunion'}.md`);
 $('#btnDelete').onclick = async () => {
-  state.meetings = state.meetings.filter(m => m.id !== current.id);
-  save(); try { await idb.del(current.id); } catch (e) {}
-  renderList(); show('list'); S.toast('Réunion supprimée');
+  if (!askDeleteMeeting(current)) return;
+  renderList(); show('list');
+  S.toast('Réunion supprimée');
 };
+$('#btnEditMeeting').onclick = () => { if (current) openRecord(current); };
 $('#btnReextract').onclick = () => {
   if (!current) return;
   const a = analyse(current.notes + '\n' + (current.transcript || ''), current.people, current.date);
@@ -671,9 +727,9 @@ $('#listBody').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) {
     e.stopPropagation();
-    state.meetings = state.meetings.filter(m => m.id !== del.dataset.del);
-    save(); try { idb.del(del.dataset.del); } catch (err) {}
-    renderList(); S.toast('Réunion supprimée'); return;
+    const m = state.meetings.find(x => x.id === del.dataset.del);
+    if (askDeleteMeeting(m)) { renderList(); S.toast('Réunion supprimée'); }
+    return;
   }
   const row = e.target.closest('[data-id]');
   if (row) openDetail(row.dataset.id);

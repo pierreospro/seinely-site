@@ -805,10 +805,28 @@ $('#btnDuplicate').onclick = () => {
   openEditor(copy);
 };
 
-$('#btnDelete').onclick = () => { deletingId = current.id; $('#dlgDelete').showModal(); };
-$('#delNo').onclick = () => $('#dlgDelete').close();
+/* Une seule porte de sortie pour une suppression de facture : la boîte de
+   confirmation. Avant, la croix de la liste supprimait au premier clic, sans
+   confirmation ni retour possible, alors que le même geste depuis l'éditeur
+   demandait confirmation — le `deletingId` posé dans la liste n'était jamais lu. */
+function askDeleteInvoice(id) {
+  const inv = state.invoices.find(i => i.id === id);
+  deletingId = id;
+  const body = document.querySelector('#dlgDelete .dlg-bd p');
+  if (body) {
+    const who = inv && inv.client && inv.client.name ? ` (${inv.client.name})` : '';
+    body.textContent = inv
+      ? `La facture « ${inv.number} »${who} sera supprimée. C’est définitif, le numéro ne sera pas réutilisé.`
+      : 'C’est définitif. Le numéro ne sera pas réutilisé.';
+  }
+  $('#dlgDelete').showModal();
+}
+
+$('#btnDelete').onclick = () => { if (current && current.id) askDeleteInvoice(current.id); };
+$('#delNo').onclick = () => { deletingId = null; $('#dlgDelete').close(); };
 $('#delYes').onclick = () => {
   state.invoices = state.invoices.filter(i => i.id !== deletingId);
+  deletingId = null;
   db.set(state); $('#dlgDelete').close(); renderList(); show('list'); S.toast('Facture supprimée');
 };
 
@@ -817,9 +835,7 @@ $('#listBody').addEventListener('click', e => {
   const dup = e.target.closest('[data-dup]');
   const open = e.target.closest('[data-open]');
   if (del) {
-    e.stopPropagation(); deletingId = del.dataset.del;
-    state.invoices = state.invoices.filter(i => i.id !== deletingId);
-    db.set(state); renderList(); S.toast('Facture supprimée'); return;
+    e.stopPropagation(); askDeleteInvoice(del.dataset.del); return;
   }
   if (dup) {
     e.stopPropagation();

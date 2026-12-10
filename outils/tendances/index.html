@@ -461,7 +461,7 @@ function renderTable(rows) {
         <td class="num">${S.compact(Math.round(r.vpd))}</td>
         <td class="num">${(r.er * 100).toFixed(1)} %</td>
         <td class="num"><span class="mult ${hot ? 'hot' : ''}">${r.mult ? '×' + r.mult.toFixed(1) : '—'}</span></td>
-        <td style="text-align:right"><button class="iconbtn" data-idea="${r.id}" title="En faire une idée" aria-label="Créer une idée depuis ${S.esc(r.title)}">＋</button></td>
+        <td style="text-align:right;white-space:nowrap"><button class="iconbtn" data-idea="${r.id}" title="En faire une idée" aria-label="Créer une idée depuis ${S.esc(r.title)}">＋</button><button class="iconbtn" data-del-item="${r.id}" title="Supprimer ce contenu" aria-label="Supprimer le contenu ${S.esc(r.title)}">✕</button></td>
       </tr>`;
     }).join('')}</tbody></table>`;
   wrap.querySelectorAll('th[data-sort]').forEach(th => {
@@ -478,6 +478,19 @@ function renderTable(rows) {
       const idea = { id: S.uid(), itemId: it.id, title: it.title, angle: '', status: 'a-tourner', createdAt: new Date().toISOString() };
       state.ideas.unshift(idea); save(); render();
       S.toast('Idée ajoutée');
+    };
+  });
+  /* Suppression d'UNE ligne suivie. Avant, seul « Vider » existait : impossible
+     de retirer un contenu saisi par erreur sans tout perdre. Les idées qui en
+     découlaient restent (elles ne portent qu'un titre), elles redeviennent des
+     idées libres à l'affichage. */
+  wrap.querySelectorAll('[data-del-item]').forEach(b => {
+    b.onclick = () => {
+      const it = state.items.find(i => i.id === b.dataset.delItem);
+      if (!it) return;
+      state.items = state.items.filter(x => x.id !== it.id);
+      save(); render();
+      S.toast(`« ${it.title} » retiré de l’analyse`);
     };
   });
 }

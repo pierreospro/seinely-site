@@ -273,6 +273,23 @@ function newDb() {
   });
 }
 
+/* Suppression d'une page (note ou base) et de ses sous-pages. Une seule
+   implémentation : la vue « base » n'en avait aucune, une base créée par erreur
+   était donc impossible à supprimer depuis l'interface. */
+function deletePage(p) {
+  if (!p) return false;
+  const kids = childrenOf(p.id);
+  const msg = kids.length
+    ? `Supprimer « ${p.title} » et ses ${kids.length} sous-page${kids.length > 1 ? 's' : ''} ?`
+    : `Supprimer « ${p.title} » ?`;
+  if (!confirm(msg)) return false;
+  const ids = [p.id, ...kids.map(c => c.id)];
+  state.pages = state.pages.filter(x => !ids.includes(x.id));
+  state.tasks.forEach(t => { if (ids.includes(t.pageId)) t.pageId = ''; });
+  save(); state.active = null; renderHome();
+  return true;
+}
+
 function renderTree() {
   const q = view.search.toLowerCase();
   const match = p => !q || (p.title + ' ' + (p.body || '')).toLowerCase().includes(q);
@@ -311,7 +328,9 @@ function open(id) {
         <button class="chip" id="dbAddRow">+ Ligne</button>
         <button class="chip" id="dbAddCol">+ Colonne</button>
         <span style="flex:1"></span>
+        <button class="chip" id="btnSub">+ Sous-page</button>
         <button class="chip" id="dbClearEmpty">Vider les lignes vides</button>
+        <button class="chip" id="btnDel">Supprimer</button>
       </div>
       <div class="db-wrap">${dbTable(p)}</div>`;
     bindDb(p);
@@ -437,14 +456,8 @@ function bindNote(p) {
   $('#modeWrite').onclick = () => { view.mode = 'write'; open(p.id); };
   $('#modeRead').onclick = () => { view.mode = 'read'; open(p.id); };
   $('#modeSplit').onclick = () => { view.mode = 'split'; open(p.id); };
-  $('#btnSub').onclick = () => { const c = newPage({ parentId: p.id, title: 'Sous-page' }); open(c.id); };
-  $('#btnDel').onclick = () => {
-    if (!confirm(`Supprimer « ${p.title} » et ses sous-pages ?`)) return;
-    const ids = [p.id, ...childrenOf(p.id).map(c => c.id)];
-    state.pages = state.pages.filter(x => !ids.includes(x.id));
-    state.tasks.forEach(t => { if (ids.includes(t.pageId)) t.pageId = ''; });
-    save(); state.active = null; renderHome();
-  };
+  $('#btnSub').onclick = () => { const c = newPage({ parentId: p.id, title: 'Sous-page' }); view.mode = 'write'; open(c.id); };
+  $('#btnDel').onclick = () => deletePage(p);
   $('#btnMd').onclick = () => {
     S.download(`${(p.title || 'page').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'page'}.md`, mdOf(p), 'text/markdown;charset=utf-8');
     S.toast('Page exportée en Markdown');
@@ -493,6 +506,8 @@ function bindDb(p) {
     p.rows = p.rows.filter(r => Object.values(r.cells || {}).some(v => String(v).trim()));
     save(); open(p.id);
   };
+  $('#btnSub').onclick = () => { const c = newPage({ parentId: p.id, title: 'Sous-page' }); view.mode = 'write'; open(c.id); };
+  $('#btnDel').onclick = () => deletePage(p);
   const body = $('.db tbody');
   body.addEventListener('input', e => {
     const inp = e.target.closest('input[data-r]'); if (!inp) return;
@@ -615,7 +630,7 @@ function renderHome() {
     <div class="crumb" style="margin-top:28px">Tâches ouvertes</div>
     ${open.length ? open.slice(0, 6).map(t => taskRow(t)).join('') : '<div class="empty-hint">Aucune tâche ouverte.</div>'}
     <div id="homeTaskBind"></div>`;
-  $('#homeNew').onclick = () => { const p = newPage(); open(p.id); };
+  $('#homeNew').onclick = () => { const p = newPage(); view.mode = 'write'; open(p.id); };
   $('#homeDb').onclick = () => { const p = newDb(); open(p.id); };
   $('#homeTasks').onclick = () => { view.taskFilter = 'open'; renderTasks(); renderTree(); };
   bindTaskChecks($('#mainInner'));
@@ -640,7 +655,7 @@ function sample() {
 }
 
 /* ---------- événements ---------- */
-$('#btnNew').onclick = () => { const p = newPage(); open(p.id); };
+$('#btnNew').onclick = () => { const p = newPage(); view.mode = 'write'; open(p.id); };
 $('#search').addEventListener('input', S.debounce(e => { view.search = e.target.value; renderTree(); }, 120));
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-id]');

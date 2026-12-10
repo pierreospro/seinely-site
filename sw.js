@@ -25,7 +25,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = "3f448f9f0b2c";
+const VERSION = "c4b58e27ba41";
 const PRECACHE = [
   "/",
   "/offline.html",
@@ -119,7 +119,11 @@ function cacheable(res) {
 }
 
 
-async function alternateUrls(pathname) {
+/* Variantes d'URL d'une même page. PURE et SYNCHRONE : findInCaches l'utilise
+   dans un `for…of`. La déclarer `async` renvoyait une Promise, le `for…of`
+   jetait « not iterable » et networkFirst échouait : hors ligne, une route absente
+   du cache affichait une erreur réseau au lieu de /offline.html. */
+function alternateUrls(pathname) {
   const out = [];
   if (pathname.endsWith('/')) {
     out.push(pathname + 'index.html');   // /outils/depenses/ -> /outils/depenses/index.html
