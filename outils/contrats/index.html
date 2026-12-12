@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="fr" class="tk-brutalist-tech">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contrats — Seinely</title>
+<meta name="description" content="Générer un contrat de prestation propre : durée, engagement, résiliation, sans trou juridique.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+/* ------------------------------------------------------------------
+   Contrats — formulaire à gauche, aperçu A4 à droite.
+   La feuille reste lisible à 390 px : la largeur de référence (210 mm)
+   est un max-width, jamais une largeur fixe, sinon la colonne déborde.
+   ------------------------------------------------------------------ */
+.app{padding:clamp(14px,2.4vw,28px) clamp(14px,3vw,40px) 64px;max-width:1680px;margin:0 auto}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.head .page-title{flex:1 1 260px}
+.head .page-sub{max-width:56ch}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+.layout{display:grid;grid-template-columns:minmax(0,392px) minmax(0,1fr);gap:clamp(14px,2vw,26px);align-items:start}
+@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- formulaire ---------- */
+.form-col{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.fgroup{padding:14px 16px;border-bottom:1px solid var(--line)}
+.fgroup:last-child{border-bottom:0}
+.fgroup h2{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--ink-soft);margin-bottom:11px}
+.field{display:grid;gap:4px;margin-bottom:9px;min-width:0}
+.field:last-child{margin-bottom:0}
+.field > label,.lbl{font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;min-height:24px}
+.field input,.field select,.field textarea{min-width:0;min-height:30px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media (max-width:420px){.f2{grid-template-columns:1fr}}
+.req{color:var(--clay)}
+.radios{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:9px}
+.radios input{width:15px;height:15px;min-height:15px;margin:0;accent-color:var(--pine)}
+.radios label{display:inline-flex;align-items:center;min-height:24px;font-size:.82rem;cursor:pointer;padding-right:6px}
+.chkline{display:flex;align-items:flex-start;gap:8px;margin-bottom:9px}
+.chkline input{width:15px;height:15px;min-height:15px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--pine)}
+.chkline label{display:inline-flex;align-items:center;min-height:24px;font-size:.82rem;line-height:1.35;cursor:pointer}
+.fhint{font-size:.68rem;color:var(--muted);line-height:1.4;margin-top:3px}
+
+/* ---------- KPI + contrôles ---------- */
+.preview-col{min-width:0;display:grid;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.kpis > div{background:var(--card);padding:11px 13px;min-width:0}
+.kpis .k{font-family:var(--mono);font-size:.58rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.kpis .v{font-family:var(--mono);font-size:1.02rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpis .v.pos{color:var(--pine)}
+.kpis .sub{font-size:.66rem;color:var(--muted);margin-top:3px;line-height:1.35}
+
+.checks{list-style:none;margin:0;padding:10px 13px;border:1px solid var(--line);background:var(--paper-soft);border-radius:var(--radius);display:grid;gap:6px}
+.checks li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font-size:.76rem;line-height:1.45;align-items:start}
+.checks .ic{font-family:var(--mono);text-align:center;line-height:1.5}
+.checks .ok .ic{color:var(--ok)}
+.checks .warn .ic{color:#8A5B12}
+.checks .bad .ic{color:var(--clay)}
+.checks .bad{color:var(--ink)}
+.checks .warn{color:var(--ink-soft)}
+.checks .ok{color:var(--muted-strong)}
+
+/* ---------- feuille A4 ---------- */
+.sheet{
+  width:100%;max-width:210mm;margin:0 auto;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:clamp(16px,3.6vw,18mm) clamp(13px,3.4vw,16mm);
+  box-shadow:0 1px 2px rgba(20,20,15,.05),0 10px 30px rgba(20,20,15,.07);
+  font-family:var(--mono);font-size:10.5px;line-height:1.6;color:var(--ink);
+  overflow-wrap:break-word;min-width:0;
+}
+.sheet p{margin:0 0 7px}
+.sheet p:last-child{margin-bottom:0}
+.doc-title{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin-bottom:3px}
+.doc-ref{color:var(--muted);font-size:10px;padding-bottom:10px;border-bottom:1px solid var(--line-strong);margin-bottom:12px}
+.doc-lead{margin-top:9px}
+.doc-and{margin:7px 0;color:var(--muted)}
+.client-block{border-left:2px solid var(--line-strong);padding-left:10px;margin:0 0 9px}
+.client-block p{margin:0 0 2px}
+.client-block .cl-name{font-weight:600;font-size:11px}
+.client-block .k{color:var(--muted)}
+
+.art{margin-top:13px;break-inside:avoid;page-break-inside:avoid}
+.art-t{font-size:10.5px;font-weight:600;letter-spacing:.02em;margin-bottom:4px;padding-top:7px;border-top:1px solid var(--line);break-after:avoid;page-break-after:avoid}
+.art p{margin:0 0 5px;text-align:justify;hyphens:none}
+
+.sign{margin-top:16px;break-inside:avoid;page-break-inside:avoid}
+.sign-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.sign-box{border:1px solid var(--line-strong);border-radius:2px;padding:8px 9px;min-width:0}
+.sign-box .sh{font-weight:600;margin-bottom:2px}
+.sign-box .sm{color:var(--muted);font-size:9.5px}
+.sign-space{height:24mm;border-bottom:1px dashed var(--line-strong);margin-top:6px}
+
+.annex{margin-top:18px;padding-top:9px;border-top:1px solid var(--line-strong);break-inside:avoid;page-break-inside:avoid}
+.annex .an-t{font-weight:600;margin-bottom:5px}
+.annex p{margin:0 0 5px}
+
+.banner{border:1px solid #E4C6B6;border-left:3px solid var(--clay);background:var(--clay-wash);color:#5C2A16;padding:8px 10px;margin-bottom:13px;font-size:10.5px;border-radius:2px}
+.banner b{color:var(--clay)}
+.banner ul{margin:5px 0 0;padding-left:16px}
+.sheet-foot{margin-top:14px;padding-top:7px;border-top:1px solid var(--line);color:var(--muted);font-size:8.5px;letter-spacing:.02em}
+
+/* ---------- dialogue ---------- */
+.saved{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:52vh;overflow:auto}
+.saved li{border:1px solid var(--line);border-radius:2px;background:var(--paper);padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.saved .num{font-family:var(--mono);font-size:.78rem}
+.saved .who{font-size:.74rem;color:var(--muted);grid-column:1}
+.saved .acts{display:flex;gap:6px;grid-row:1 / span 2;grid-column:2}
+.saved .acts button{min-height:24px}
+.dlg-empty{color:var(--muted);font-size:.82rem;line-height:1.5;border:1px dashed var(--line-strong);border-radius:2px;padding:14px;text-align:center}
+
+/* ---------- impression ---------- */
+@media print{
+  @page{size:A4;margin:18mm 16mm}
+  .top,.head,.form-col,.kpis,.checks,.toolbar,dialog,#toast,.no-print{display:none!important}
+  body{background:#fff}
+  .app{padding:0;max-width:none}
+  .layout{display:block}
+  .preview-col{display:block}
+  .sheet{width:auto;max-width:none;min-height:0;margin:0;padding:0;border:0;box-shadow:none;background:#fff;font-size:10.5pt;line-height:1.5}
+  .art,.sign,.annex{break-inside:avoid;page-break-inside:avoid}
+  .art-t{break-after:avoid;page-break-after:avoid}
+  .sign-space{height:26mm}
+}
+</style>
+<link rel="canonical" href="https://seinely.com/outils/contrats/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seinely">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Contrats — outil Seinely">
+<meta property="og:description" content="Générer un contrat de prestation propre : durée, engagement, résiliation, sans trou juridique.">
+<meta property="og:url" content="https://seinely.com/outils/contrats/">
+<meta property="og:image" content="https://seinely.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Contrats — outil Seinely — Seinely">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seinely.com/assets/og-image.png">
+<link rel="manifest" href="/outils/contrats/manifest.webmanifest">
+<script src="/assets/pwa.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><b>Seinely</b><span>Contrats</span></a>
+  <a class="toplink" href="/outils/">Tous les outils</a>
+  <span class="spacer"></span>
+  <span class="note"><i class="dot"></i>100 % local · rien n'est envoyé</span>
+</header>
+
+<main class="app">
+
+  <div class="head">
+    <div style="flex:1 1 260px">
+      <h1 class="page-title">Contrats</h1>
+      <p class="page-sub">Le contrat se construit à droite, à chaque frappe. Durée, contrepartie, résiliation : les points juridiques sensibles sont signalés au passage.</p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn ghost" id="btnPrint">Imprimer / PDF</button>
+      <button type="button" class="btn ghost" id="btnTxt">Télécharger .txt</button>
+      <button type="button" class="btn ghost" id="btnCopy">Copier</button>
+      <button type="button" class="btn" id="btnSave">Enregistrer</button>
+      <button type="button" class="btn ghost" id="btnList">Mes contrats</button>
+      <button type="button" class="btn plain" id="btnReset">Réinitialiser</button>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- ============ formulaire ============ -->
+    <form class="form-col" id="f" autocomplete="off" novalidate>
+
+      <div class="fgroup">
+        <h2 id="hType">Type de client</h2>
+        <div class="radios" role="radiogroup" aria-labelledby="hType">
+          <input type="radio" name="typeClient" id="typePro" value="pro" checked>
+          <label for="typePro">Professionnel</label>
+          <input type="radio" name="typeClient" id="typeParti" value="parti">
+          <label for="typeParti">Particulier</label>
+        </div>
+        <p class="fhint">Le type change les clauses : pénalités B2B, rétractation et médiation pour un consommateur.</p>
+      </div>
+
+      <div class="fgroup">
+        <h2>Client</h2>
+        <div class="field">
+          <label for="clientNom">Nom <span class="req">*</span></label>
+          <input type="text" id="clientNom" name="clientNom" required placeholder="Boulangerie Lefèvre">
+        </div>
+        <div class="field">
+          <label for="clientForme">Forme juridique</label>
+          <select id="clientForme">
+            <option value="">—</option>
+            <option>SARL</option>
+            <option>SAS</option>
+            <option>SASU</option>
+            <option>EURL</option>
+            <option>SCI</option>
+            <option>EI</option>
+            <option>auto-entrepreneur</option>
+            <option>association</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="clientSiren">SIREN</label>
+          <input type="text" id="clientSiren" inputmode="numeric" placeholder="123 456 789">
+        </div>
+        <div class="field">
+          <label for="clientAdresse">Adresse</label>
+          <input type="text" id="clientAdresse" placeholder="12 rue des Carmes">
+        </div>
+        <div class="f2">
+          <div class="field">
+            <label for="clientCP">Code postal</label>
+            <input type="text" id="clientCP" inputmode="numeric" placeholder="76000">
+          </div>
+          <div class="field">
+            <label for="clientVille">Ville</label>
+            <input type="text" id="clientVille" placeholder="Rouen">
+          </div>
+        </div>
+        <div class="f2">
+          <div class="field">
+            <label for="clientRep">Représentant</label>
+            <input type="text" id="clientRep" placeholder="Claire Lefèvre">
+          </div>
+          <div class="field">
+            <label for="clientQualite">Qualité</label>
+            <input type="text" id="clientQualite" placeholder="Gérante">
+          </div>
+        </div>
+        <div class="f2">
+          <div class="field">
+            <label for="clientEmail">E-mail</label>
+            <input type="email" id="clientEmail" placeholder="contact@exemple.fr">
+          </div>
+          <div class="field">
+            <label for="clientTel">Téléphone</label>
+            <input type="tel" id="clientTel" placeholder="02 35 00 00 00">
+          </div>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <h2>Offre</h2>
+        <div class="chkline">
+          <input type="checkbox" id="chkPage" checked>
+          <label for="chkPage">Page unique — 290 euros</label>
+        </div>
+        <div class="field">
+          <label for="nbPages">Pages supplémentaires (100 euros par page)</label>
+          <input type="number" id="nbPages" min="0" step="1" value="0">
+        </div>
+        <div class="field">
+          <label for="palier">Abonnement mensuel</label>
+          <select id="palier">
+            <option value="19" selected>Socle — 19 euros / mois</option>
+            <option value="29">Avis clients — 29 euros / mois</option>
+            <option value="39">Outil métier — 39 euros / mois</option>
+            <option value="79">Sur mesure — 79 euros / mois</option>
+          </select>
+        </div>
+        <div class="field" id="wrapSurMesure" hidden>
+          <label for="prixSurMesure">Mise en place sur mesure (euros)</label>
+          <input type="number" id="prixSurMesure" min="0" step="10" value="0" placeholder="0">
+          <p class="fhint">Remplace le calcul 290 + 100 × pages pour ce palier.</p>
+        </div>
+        <div class="field">
+          <label for="devisRef">Référence du devis</label>
+          <input type="text" id="devisRef" placeholder="DEV-2026-014">
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <h2>Engagement</h2>
+        <div class="field">
+          <label for="dureeMois">Durée d'engagement</label>
+          <select id="dureeMois">
+            <option value="0">Sans engagement</option>
+            <option value="3">3 mois</option>
+            <option value="6">6 mois</option>
+            <option value="9">9 mois</option>
+            <option value="12" selected>12 mois</option>
+            <option value="18">18 mois</option>
+            <option value="24">24 mois</option>
+          </select>
+        </div>
+        <div class="f2">
+          <div class="field">
+            <label for="dateDebut">Date de début</label>
+            <input type="date" id="dateDebut">
+          </div>
+          <div class="field">
+            <label for="preavis">Préavis</label>
+            <select id="preavis">
+              <option value="1">1 mois</option>
+              <option value="2" selected>2 mois</option>
+              <option value="3">3 mois</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="reconduction">Fin de période</label>
+          <select id="reconduction">
+            <option value="aucune">Aucune reconduction</option>
+            <option value="tacite" selected>Reconduction tacite 12 mois</option>
+            <option value="indeterminee">Durée indéterminée ensuite</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="contrepartie">Contrepartie de l'engagement</label>
+          <select id="contrepartie">
+            <option value="aucune" selected>Aucune</option>
+            <option value="remise10">Remise de 10 pour cent</option>
+            <option value="remise20">Remise de 20 pour cent</option>
+            <option value="installation">Installation offerte</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="indemniteMois">Indemnité de résiliation (mois d'abonnement)</label>
+          <select id="indemniteMois">
+            <option value="0">Aucune</option>
+            <option value="1">1 mois</option>
+            <option value="2">2 mois</option>
+            <option value="3" selected>3 mois</option>
+            <option value="4">4 mois</option>
+            <option value="6">6 mois</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <h2>Paiement</h2>
+        <div class="field">
+          <label for="facturation">Facturation de l'abonnement</label>
+          <select id="facturation">
+            <option value="mensuelle" selected>Mensuelle à échéance</option>
+            <option value="annuelle">Annuelle d'avance</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="acompte">Acompte à la commande</label>
+          <select id="acompte">
+            <option value="0" selected>Aucun</option>
+            <option value="30">30 pour cent</option>
+            <option value="50">50 pour cent</option>
+          </select>
+        </div>
+        <div class="chkline">
+          <input type="checkbox" id="sepa">
+          <label for="sepa">Mandat SEPA signé</label>
+        </div>
+        <p class="fhint">Sans mandat, le contrat prévoit le règlement par virement.</p>
+      </div>
+
+      <div class="fgroup">
+        <h2>Conditions</h2>
+        <div class="field">
+          <label for="conditions">Conditions particulières (facultatif)</label>
+          <textarea id="conditions" rows="4" placeholder="Ex. : reprise du nom de domaine existant, contenus fournis avant le 15 janvier."></textarea>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <h2>Référence</h2>
+        <div class="field">
+          <label for="numero">Numéro du contrat</label>
+          <input type="text" id="numero" spellcheck="false" placeholder="SN-2026-0001">
+          <p class="fhint">Format SN-ANNÉE-0001. Modifiable ; le compteur local suit le plus grand numéro enregistré.</p>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <h2>Prestataire</h2>
+        <p class="fhint">Renseigné une fois, mémorisé dans ce navigateur et réutilisé sur tous les contrats.
+          Sans ces informations, le contrat sort avec la mention « À COMPLÉTER » à la signature.</p>
+        <div class="field">
+          <label for="prestaAdresse">Adresse du siège</label>
+          <input type="text" id="prestaAdresse" spellcheck="false" placeholder="12 rue des Carmes, 76000 Rouen">
+        </div>
+        <div class="field">
+          <label for="prestaNom">Nom de l'exploitant</label>
+          <input type="text" id="prestaNom" placeholder="Prénom Nom">
+        </div>
+        <div class="field">
+          <label for="medNom">Médiateur de la consommation (clients particuliers)</label>
+          <input type="text" id="medNom" placeholder="Nom du médiateur">
+        </div>
+        <div class="field">
+          <label for="medAdresse">Adresse du médiateur</label>
+          <input type="text" id="medAdresse" spellcheck="false" placeholder="Adresse postale complète">
+        </div>
+        <div class="field">
+          <label for="medSite">Site du médiateur</label>
+          <input type="text" id="medSite" spellcheck="false" placeholder="www.mediateur-exemple.fr">
+          <p class="fhint">Obligatoire pour un client particulier (article L612-1 du code de la consommation).
+            Le médiateur doit figurer sur la liste officielle de la CECMC.</p>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- ============ aperçu ============ -->
+    <div class="preview-col">
+
+      <div class="kpis" id="kpis" aria-live="off">
+        <div><div class="k">Mise en place</div><div class="v" id="kMise">—</div><div class="sub" id="kMiseSub"></div></div>
+        <div><div class="k">Mensualité</div><div class="v pos" id="kMens">—</div><div class="sub" id="kMensSub"></div></div>
+        <div><div class="k">Durée</div><div class="v" id="kDuree">—</div><div class="sub" id="kDureeSub"></div></div>
+        <div><div class="k">Fin de période</div><div class="v" id="kFin">—</div><div class="sub" id="kFinSub"></div></div>
+        <div><div class="k">Total engagé</div><div class="v" id="kTotal">—</div><div class="sub" id="kTotalSub"></div></div>
+        <div><div class="k">Indemnité max.</div><div class="v" id="kIndem">—</div><div class="sub" id="kIndemSub"></div></div>
+      </div>
+
+      <ul class="checks" id="checks" aria-live="polite" aria-atomic="true"></ul>
+
+      <article class="sheet" id="sheet" aria-label="Aperçu du contrat">
+        <div class="banner" id="banner" role="alert" hidden></div>
+        <div id="docBody"></div>
+        <p class="sheet-foot">Modèle interne — faire relire par un avocat avant la première signature.</p>
+      </article>
+
+    </div>
+  </div>
+
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlg-hd">
+    <h2 id="dlgTitle">Mes contrats</h2>
+    <button type="button" class="iconbtn" id="dlgClose" command="close" commandfor="dlg" aria-label="Fermer">✕</button>
+  </div>
+  <div class="dlg-bd">
+    <div class="bar"><span id="savedCount">0 contrat enregistré</span><span class="spacer"></span><span class="muted">localStorage · seinely.contrats.v1</span></div>
+    <ul class="saved" id="savedList"></ul>
+    <p class="dlg-empty" id="savedEmpty" hidden>Aucun contrat enregistré pour l'instant. Renseigne le client, puis « Enregistrer ».</p>
+  </div>
+  <div class="dlg-ft">
+    <button type="button" class="btn ghost" id="dlgClose2" command="close" commandfor="dlg">Fermer</button>
+  </div>
+</dialog>
+
+<script src="/assets/tool.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+
+  var S = window.S;
+  if (!S) {
+    document.body.insertAdjacentHTML("afterbegin", "<p style=\"padding:16px\">Le module partagé /assets/tool.js n'a pas chargé : la page ne peut pas fonctionner.</p>");
+    return;
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = S.esc;
+  var KEY = "seinely.contrats.v1";
+  var SEQ = "seinely.contrats.seq";
+
+  /* Montant : deux décimales, espace fine insécable entre les milliers
+     (produite par Intl fr-FR) et espace insécable avant l'euro. */
+  var nf2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function money(v) { return nf2.format(round2(Number(v) || 0)) + "\u00A0€"; }
+  function round2(v) { return Math.round((Number(v) + Number.EPSILON) * 100) / 100; }
+
+  /* ---------- dates ---------- */
+  function parseISO(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function addMonths(iso, n) {
+    var d = parseISO(iso);
+    if (!d) return null;
+    var day = d.getDate();
+    var t = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    var last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(day, last));
+    return t;
+  }
+  function frDate(d) {
+    if (!d) return "";
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear();
+  }
+  function todayDate() {
+    var t = new Date();
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return p(t.getDate()) + "/" + p(t.getMonth() + 1) + "/" + t.getFullYear();
+  }
+
+  /* ---------- numérotation ---------- */
+  function seqRead() {
+    var year = String(new Date().getFullYear());
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SEQ)); } catch (e) { raw = null; }
+    if (!raw || raw.year !== year) return { year: year, n: 0 };
+    return { year: year, n: Math.max(0, Number(raw.n) || 0) };
+  }
+  function seqWrite(o) {
+    try { localStorage.setItem(SEQ, JSON.stringify(o)); } catch (e) { /* stockage plein : on n'empêche pas l'édition */ }
+  }
+  function peekNumero() {
+    var s = seqRead();
+    return "SN-" + s.year + "-" + String(s.n + 1).padStart(4, "0");
+  }
+  function bumpNumero(numero) {
+    var m = /^SN-(\d{4})-(\d+)$/.exec(String(numero || "").trim());
+    if (!m) return;
+    var s = seqRead();
+    if (m[1] !== s.year) return;
+    var n = Number(m[2]) || 0;
+    if (n > s.n) { s.n = n; seqWrite(s); }
+  }
+
+  /* ---------- lecture / écriture du formulaire ---------- */
+  function val(id) { var el = $(id); return el ? String(el.value).trim() : ""; }
+
+  function read() {
+    var checked = document.querySelector('input[name="typeClient"]:checked');
+    return {
+      type: checked ? checked.value : "pro",
+      clientNom: val("clientNom"),
+      clientForme: val("clientForme"),
+      clientSiren: val("clientSiren"),
+      clientAdresse: val("clientAdresse"),
+      clientCP: val("clientCP"),
+      clientVille: val("clientVille"),
+      clientRep: val("clientRep"),
+      clientQualite: val("clientQualite"),
+      clientEmail: val("clientEmail"),
+      clientTel: val("clientTel"),
+      chkPage: $("chkPage").checked,
+      nbPages: val("nbPages") || "0",
+      palier: val("palier") || "19",
+      prixSurMesure: val("prixSurMesure"),
+      devisRef: val("devisRef"),
+      dureeMois: val("dureeMois"),
+      dateDebut: val("dateDebut"),
+      reconduction: val("reconduction"),
+      preavis: val("preavis"),
+      contrepartie: val("contrepartie"),
+      indemniteMois: val("indemniteMois"),
+      facturation: val("facturation"),
+      sepa: $("sepa").checked,
+      acompte: val("acompte"),
+      conditions: $("conditions").value,
+      numero: val("numero")
+    };
+  }
+
+  /* ---------- identité du prestataire (mémorisée globalement) ---------- */
+  var PKEY = "seinely.contrats.prestataire.v1";
+  function readP() {
+    return {
+      adresse: val("prestaAdresse"),
+      nom: val("prestaNom"),
+      medNom: val("medNom"),
+      medAdresse: val("medAdresse"),
+      medSite: val("medSite")
+    };
+  }
+  function loadP() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(PKEY)); } catch (e) { p = null; }
+    if (!p || typeof p !== "object") return;
+    [["prestaAdresse", "adresse"], ["prestaNom", "nom"], ["medNom", "medNom"],
+      ["medAdresse", "medAdresse"], ["medSite", "medSite"]].forEach(function (pair) {
+        if (typeof p[pair[1]] === "string") $(pair[0]).value = p[pair[1]];
+      });
+  }
+  function saveP() {
+    try { localStorage.setItem(PKEY, JSON.stringify(readP())); }
+    catch (e) { /* stockage plein : les champs restent utilisables pour la session */ }
+  }
+
+  /* ---------- calcul ---------- */
+  var PALIER_LABEL = { "19": "socle", "29": "avis clients", "39": "outil métier", "79": "sur mesure" };
+
+  function compute(s) {
+    var pages = Math.max(0, Math.round(Number(s.nbPages) || 0));
+    var palier = Number(s.palier) || 19;
+    var base = (s.chkPage ? 290 : 0) + 100 * pages;
+    var surMesure = Math.max(0, Number(s.prixSurMesure) || 0);
+    var miseEnPlace = palier === 79 ? surMesure : base;
+    var remisePct = s.contrepartie === "remise10" ? 10 : (s.contrepartie === "remise20" ? 20 : 0);
+    var mensualite = round2(palier * (1 - remisePct / 100));
+    var offerte = s.contrepartie === "installation";
+    var miseFacturee = offerte ? 0 : miseEnPlace;
+    var duree = Math.max(0, Math.round(Number(s.dureeMois) || 0));
+    var indemniteMois = Math.max(0, Math.round(Number(s.indemniteMois) || 0));
+    var total = round2(miseFacturee + mensualite * duree);
+    var fin = duree > 0 ? addMonths(s.dateDebut, duree) : null;
+    var debut = parseISO(s.dateDebut);
+    return {
+      pages: pages, palier: palier, base: base, surMesure: surMesure,
+      miseEnPlace: miseEnPlace, miseFacturee: miseFacturee,
+      remisePct: remisePct, mensualite: mensualite, offerte: offerte,
+      duree: duree, indemniteMois: indemniteMois, total: total,
+      fin: fin, debut: debut,
+      indemnite: round2(mensualite * indemniteMois)
+    };
+  }
+
+  /* ---------- contrôles de conformité ---------- */
+  function audit(s, c, p) {
+    var out = [];
+    var isPro = s.type !== "parti";
+
+    if (!isPro && c.duree > 24) {
+      out.push({ level: "bad", text: "Durée minimum supérieure à 24 mois interdite pour un service numérique — article L224-25-6 du code de la consommation." });
+    } else if (!isPro && c.duree > 0) {
+      out.push({ level: "ok", text: "Durée de " + c.duree + " mois sous le plafond de 24 mois applicable aux services numériques (article L224-25-6 du code de la consommation)." });
+    } else if (!isPro) {
+      out.push({ level: "ok", text: "Sans engagement : aucune durée minimum ne lie le consommateur." });
+    } else {
+      out.push({ level: "ok", text: "Le plafond de 24 mois ne vise que les consommateurs : durée libre pour un professionnel." });
+    }
+
+    if (!isPro && c.duree > 0) {
+      out.push({ level: "warn", text: "Engagement d'un consommateur : vérifier la contrepartie et le droit de rétractation." });
+    }
+
+    if (c.duree > 0 && s.contrepartie === "aucune") {
+      out.push({ level: "warn", text: "Une clause pénale sans contrepartie est facilement réduite par le juge — article 1231-5 du code civil." });
+    } else if (c.duree > 0) {
+      out.push({ level: "ok", text: "Contrepartie identifiée à l'engagement : " + contrepartieLabel(s.contrepartie) + "." });
+    }
+
+    if (c.indemniteMois > 6) {
+      out.push({ level: "warn", text: "Indemnité de résiliation de " + c.indemniteMois + " mois : au-delà de 6 mois, le juge peut la réduire." });
+    } else {
+      out.push({ level: "ok", text: "Indemnité de résiliation plafonnée à " + c.indemniteMois + " mois d'abonnement." });
+    }
+
+    if (s.reconduction === "tacite" && !isPro) {
+      out.push({ level: "warn", text: "Information écrite obligatoire entre 3 et 1 mois avant l'échéance, sinon résiliation gratuite à tout moment — article L215-1 du code de la consommation." });
+    }
+
+    if (!s.clientSiren) {
+      out.push({ level: "warn", text: isPro
+        ? "SIREN du client non renseigné : à compléter avant signature."
+        : "SIREN vide : sans objet pour un particulier, à compléter pour un professionnel." });
+    } else {
+      out.push({ level: "ok", text: "SIREN du client renseigné : " + s.clientSiren + "." });
+    }
+
+    if (!isPro) {
+      var medKo = !p.medNom || !p.medAdresse || !p.medSite;
+      out.push(medKo
+        ? { level: "warn", text: "Médiateur de la consommation incomplet : nom, adresse postale et site sont obligatoires pour un consommateur (article L612-1 du code de la consommation)." }
+        : { level: "ok", text: "Médiateur de la consommation renseigné : " + p.medNom + "." });
+    }
+
+    if (!p.adresse) {
+      out.push({ level: "warn", text: "Adresse du siège non renseignée : l'en-tête du contrat sortirait avec « À COMPLÉTER »." });
+    }
+    if (!p.nom) {
+      out.push({ level: "warn", text: "Nom de l'exploitant non renseigné : le contrat doit être signé par une personne identifiée." });
+    }
+
+    if (c.palier === 79 && c.surMesure <= 0) {
+      out.push({ level: "bad", text: "Prestation sur mesure sans montant : le contrat afficherait une mise en place à 0,00 €. Renseigne le forfait convenu." });
+    }
+
+    if (c.duree === 0 && c.indemniteMois > 0) {
+      out.push({ level: "bad", text: "Indemnité de " + c.indemniteMois + " mois alors que le contrat est sans engagement : l'article 6 renvoie à une période ferme qui n'existe pas." });
+    }
+
+    if (c.duree === 0 && c.remisePct > 0) {
+      out.push({ level: "warn", text: "Remise de " + c.remisePct + " pour cent sans engagement : la contrepartie annoncée à l'article 3 disparaît, la remise devient gratuite." });
+    }
+
+    if (!out.some(function (i) { return i.level !== "ok"; })) {
+      out.push({ level: "ok", text: "Aucun point bloquant : le contrat peut être signé après relecture." });
+    }
+    return out;
+  }
+
+  function contrepartieLabel(v) {
+    if (v === "remise10") return "remise de 10 pour cent";
+    if (v === "remise20") return "remise de 20 pour cent";
+    if (v === "installation") return "frais de mise en place offerts";
+    return "aucune";
+  }
+
+  /* ---------- construction du document ---------- */
+  function prestataireText(p) {
+    var adr = p.adresse || "[adresse du siège — À COMPLÉTER]";
+    var nom = p.nom || "[nom de l'exploitant — À COMPLÉTER]";
+    return "Seinely, entrepreneur individuel, immatriculée sous le numéro SIREN 833 784 614, dont le siège social est situé " + adr + ", représentée par " + nom + ", ci-après « le Prestataire ».";
+  }
+
+  function clientLines(s) {
+    var L = [];
+    if (s.clientNom) L.push({ k: "Nom", v: s.clientNom, strong: true });
+    if (s.clientForme) L.push({ k: "Forme juridique", v: s.clientForme });
+    if (s.clientSiren) L.push({ k: "SIREN", v: s.clientSiren });
+    var adr = [];
+    if (s.clientAdresse) adr.push(s.clientAdresse);
+    var cpv = [s.clientCP, s.clientVille].filter(function (x) { return !!x; }).join(" ");
+    if (cpv) adr.push(cpv);
+    if (adr.length) L.push({ k: "Adresse", v: adr.join(", ") });
+    if (s.clientRep && s.clientQualite) L.push({ k: "Représentant", v: s.clientRep + ", " + s.clientQualite });
+    else if (s.clientRep) L.push({ k: "Représentant", v: s.clientRep });
+    else if (s.clientQualite) L.push({ k: "Qualité", v: s.clientQualite });
+    if (s.clientEmail) L.push({ k: "Courriel", v: s.clientEmail });
+    if (s.clientTel) L.push({ k: "Téléphone", v: s.clientTel });
+    return L;
+  }
+
+  function description(s, c) {
+    var parts = [];
+    if (s.chkPage) parts.push("création d'une page unique");
+    if (c.pages > 0) parts.push("création de " + c.pages + " page" + (c.pages > 1 ? "s" : "") + " supplémentaire" + (c.pages > 1 ? "s" : ""));
+    if (c.palier === 79) parts.push("prestation sur mesure");
+    else parts.push("abonnement « " + (PALIER_LABEL[String(c.palier)] || "socle") + " »");
+    return parts.join(", ");
+  }
+
+  function buildDoc(s, c, p) {
+    var isPro = s.type !== "parti";
+    var debutTxt = c.debut ? frDate(c.debut) : (s.dateDebut || "…………");
+    var finTxt = c.fin ? frDate(c.fin) : "";
+
+    var pre = [
+      { k: "p", v: "Entre les soussignés :" },
+      { k: "p", v: prestataireText(p) },
+      { k: "p", v: "et", cls: "doc-and" },
+      { k: "client", lines: clientLines(s) },
+      { k: "p", v: "ci-après « le Client ». Il a été convenu ce qui suit." }
+    ];
+
+    var articles = [];
+
+    /* Article 1 */
+    articles.push({
+      title: "Article 1 — Objet",
+      paras: [
+        "Le Prestataire réalise pour le Client la prestation suivante : " + description(s, c) + ". La prestation comprend la conception, l'intégration, la mise en ligne et les prestations récurrentes décrites à l'article 5. Toute prestation non expressément listée au présent article fait l'objet d'un devis distinct, accepté par écrit par le Client avant exécution."
+      ]
+    });
+
+    /* Article 2 */
+    articles.push({
+      title: "Article 2 — Entrée en vigueur et délais",
+      paras: [
+        "Le contrat prend effet le " + debutTxt + ". La mise en ligne intervient dans un délai de cinq (5) jours ouvrés à compter de la réception de l'ensemble des contenus (textes, images, informations légales) fournis par le Client. Ce délai est suspendu tant que les contenus ou les validations attendus ne sont pas communiqués, et ne court qu'à compter de leur réception complète."
+      ]
+    });
+
+    /* Article 3 */
+    /* Article 3 — le prix affiché est celui qui sera facturé : quand
+       l'installation est offerte, on n'annonce pas 290 € puis « offerts ». */
+    var p3 = [];
+    if (c.offerte && c.miseEnPlace > 0) {
+      p3.push("Mise en place : offerte (valeur " + money(c.miseEnPlace) + "). Abonnement : " + money(c.mensualite) + " par mois.");
+    } else {
+      p3.push("Mise en place : " + money(c.miseFacturee) + ". Abonnement : " + money(c.mensualite) + " par mois.");
+    }
+    if (c.remisePct > 0 && c.duree > 0) {
+      p3.push("Une remise de " + c.remisePct + " pour cent est consentie en contrepartie de la durée d'engagement prévue à l'article 5.");
+    } else if (c.remisePct > 0) {
+      p3.push("Une remise de " + c.remisePct + " pour cent est appliquée au tarif mensuel.");
+    }
+    if (c.offerte && c.miseEnPlace > 0) {
+      p3.push(c.duree > 0
+        ? "Les frais de mise en place sont offerts en contrepartie de la durée d'engagement prévue à l'article 5."
+        : "Les frais de mise en place sont offerts, sans contrepartie de durée.");
+    }
+    p3.push("Les prix sont nets : TVA non applicable, article 293 B du CGI (franchise en base). Aucun frais supplémentaire ne peut être facturé sans un devis préalable accepté par écrit par le Client.");
+    articles.push({ title: "Article 3 — Prix", paras: p3 });
+
+    /* Article 4 */
+    var p4 = [];
+    var ac = Number(s.acompte) || 0;
+    if (ac > 0) p4.push("Un acompte de " + ac + " pour cent est dû à la commande, le solde à la mise en ligne.");
+    else p4.push("La mise en place est payable à la mise en ligne.");
+    p4.push("L'abonnement est payable " + (s.facturation === "annuelle" ? "annuellement d'avance" : "mensuellement à échéance") + ", " + (s.sepa ? "par prélèvement SEPA" : "par virement") + ", à réception de facture.");
+    p4.push(isPro
+      ? "Tout retard de paiement entraîne de plein droit des intérêts de retard au taux de trois fois le taux d'intérêt légal, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de 40 € (articles L441-10 et D441-5 du code de commerce)."
+      : "Tout retard de paiement entraîne des intérêts au taux légal.");
+    p4.push("En cas de défaut de paiement persistant plus de quinze (15) jours après une mise en demeure restée sans effet, le Prestataire peut suspendre la prestation, y compris la mise en ligne du site, jusqu'à régularisation complète.");
+    articles.push({ title: "Article 4 — Modalités de paiement", paras: p4 });
+
+    /* Article 5 */
+    var p5 = [];
+    var preavisTxt = s.preavis + " mois";
+    if (c.duree === 0) {
+      p5.push("Le contrat est conclu pour une durée indéterminée. Chacune des parties peut y mettre fin à tout moment, par lettre recommandée avec avis de réception ou par courriel avec accusé de réception, moyennant un préavis de " + preavisTxt + ". Les prestations en cours restent dues jusqu'au terme du préavis.");
+    } else {
+      var t5 = "Le contrat est conclu pour une durée initiale ferme de " + c.duree + " mois à compter du " + debutTxt + ", soit jusqu'au " + finTxt + ". Pendant cette période, le Client ne peut y mettre fin qu'aux conditions de l'article 6. À l'expiration de cette période, ";
+      if (s.reconduction === "tacite") {
+        t5 += "le contrat est reconduit tacitement pour une durée de douze (12) mois, sauf dénonciation par l'une des parties notifiée au plus tard " + preavisTxt + " avant le terme.";
+      } else if (s.reconduction === "indeterminee") {
+        t5 += "le contrat se poursuit pour une durée indéterminée, chacune des parties pouvant y mettre fin moyennant un préavis de " + preavisTxt + ".";
+      } else {
+        t5 += "le contrat prend fin de plein droit, sans reconduction.";
+      }
+      p5.push(t5);
+      if (!isPro && s.reconduction === "tacite") {
+        p5.push("Conformément à l'article L215-1 du code de la consommation, le Prestataire informe le Client, au plus tôt trois (3) mois et au plus tard un (1) mois avant le terme de la période autorisant le rejet de la reconduction, par écrit ou par courriel dédié, de la possibilité de ne pas reconduire le contrat. À défaut, le Client peut mettre gratuitement un terme au contrat, à tout moment à compter de la date de reconduction.");
+      }
+    }
+    articles.push({ title: "Article 5 — Durée", paras: p5 });
+
+    /* Article 6 */
+    /* Article 6 — l'indemnité ne se rattache à une période ferme que si
+       cette période existe : sans engagement, la clause serait sans objet. */
+    var p6 = [];
+    if (c.indemniteMois > 0 && c.duree > 0) {
+      p6.push("En cas de résiliation à l'initiative du Client avant le terme de la période initiale ferme, le Client reste redevable des sommes restant à courir, dans la limite de " + c.indemniteMois + " mois d'abonnement, à titre d'indemnité forfaitaire de résiliation. Cette indemnité n'est pas due lorsque la résiliation résulte d'un manquement du Prestataire à ses obligations, notifié par écrit et non réparé dans un délai de trente (30) jours, ni en cas de force majeure au sens de l'article 1218 du code civil.");
+    } else if (c.duree > 0) {
+      p6.push("Le Client peut mettre fin au contrat avant le terme de la période initiale. Les mensualités déjà échues restent dues ; aucune indemnité de résiliation n'est appliquée.");
+    } else {
+      p6.push("Le contrat étant conclu sans engagement, le Client peut y mettre fin à tout moment moyennant le préavis prévu à l'article 5, sans indemnité ; les mensualités déjà échues restent dues.");
+    }
+    if (!isPro) {
+      p6.push("Le Client consommateur dispose d'un délai de quatorze (14) jours à compter de la conclusion du contrat pour exercer son droit de rétractation, sans avoir à motiver sa décision ni à supporter de pénalité (articles L221-18 et suivants du code de la consommation). Le formulaire type de rétractation figure en annexe.");
+    }
+    articles.push({ title: "Article 6 — Résiliation anticipée", paras: p6 });
+
+    articles.push({
+      title: "Article 7 — Obligations du Prestataire",
+      paras: ["Le Prestataire est tenu à une obligation de résultat pour la livraison des pages commandées et à une obligation de moyens pour les prestations de conseil, d'optimisation et de référencement. Il met en œuvre les moyens raisonnables pour maintenir le site en ligne et réalise des sauvegardes régulières. Le Prestataire ne garantit aucun positionnement dans les moteurs de recherche : le référencement local dépend de facteurs extérieurs, notamment la concurrence, les évolutions des algorithmes et les avis clients. L'hébergement est assuré par un prestataire tiers dont les engagements de disponibilité ne sont pas transférables au Client ; une indisponibilité imputable à cet hébergeur ne constitue pas un manquement du Prestataire."]
+    });
+
+    articles.push({
+      title: "Article 8 — Obligations du Client",
+      paras: ["Le Client fournit l'ensemble des contenus nécessaires, garantit détenir les droits sur les textes, images et logos transmis, et désigne un interlocuteur unique habilité à valider les livrables. Il dispose de quinze (15) jours pour valider chaque livrable ; passé ce délai et sans observation écrite, le livrable est réputé accepté. Le Client s'abstient de tout contenu illicite, trompeur ou portant atteinte aux droits de tiers."]
+    });
+
+    articles.push({
+      title: "Article 9 — Propriété intellectuelle",
+      paras: ["Le code source, les textes et les éléments graphiques créés par le Prestataire dans le cadre du présent contrat sont cédés au Client à compter du paiement intégral du prix de mise en place, pour une utilisation sur le site objet du contrat et pour la durée légale de protection. Le nom de domaine est enregistré au nom du Client, qui en conserve la maîtrise. Les outils et composants Seinely réutilisés restent la propriété exclusive du Prestataire et sont concédés au Client sous licence d'utilisation non exclusive, non transférable et non sous-licenciable, pour la durée de l'abonnement. Le Prestataire peut mentionner la réalisation à son portfolio, sauf opposition écrite du Client. Le Client garantit le Prestataire contre toute réclamation de tiers relative aux contenus qu'il fournit."]
+    });
+
+    articles.push({
+      title: "Article 10 — Données personnelles",
+      paras: ["Chaque partie traite les données personnelles nécessaires à l'exécution du contrat conformément au règlement (UE) 2016/679 et à la loi Informatique et Libertés. Lorsque le Prestataire traite des données pour le compte du Client, notamment les demandes reçues par le formulaire de contact, il agit en qualité de sous-traitant au sens de l'article 28 du RGPD, sur instruction documentée du Client, et ne les utilise à aucune autre fin. Les données sont conservées pendant la durée du contrat, puis trois (3) ans à compter du dernier contact. Toute demande d'exercice de droits est adressée à contact@seinely.com."]
+    });
+
+    articles.push({
+      title: "Article 11 — Confidentialité",
+      paras: ["Les parties s'engagent à préserver la confidentialité des informations non publiques échangées, pendant la durée du contrat et deux (2) ans après son terme, sauf obligation légale de divulgation."]
+    });
+
+    articles.push({
+      title: "Article 12 — Force majeure",
+      paras: ["Aucune partie n'est responsable d'un manquement résultant d'un événement de force majeure au sens de l'article 1218 du code civil. Si l'empêchement dure plus de trente (30) jours, chaque partie peut résilier le contrat sans indemnité."]
+    });
+
+    articles.push({
+      title: "Article 13 — Évolution du prix",
+      paras: ["Le prix de l'abonnement peut être révisé une fois par an au plus. Toute révision est notifiée par écrit au moins deux (2) mois avant son entrée en vigueur. Pour le Client consommateur, une hausse notifiée lui ouvre le droit de résilier le contrat sans frais avant son entrée en vigueur."]
+    });
+
+    var p14 = ["Le contrat est soumis au droit français. Les parties recherchent une solution amiable avant toute action contentieuse."];
+    if (isPro) {
+      p14.push("À défaut d'accord, compétence exclusive du tribunal de commerce de Rouen.");
+    } else {
+      var med = (p.medNom || "médiateur à désigner");
+      if (p.medAdresse) med += ", " + p.medAdresse;
+      if (p.medSite) med += ", " + p.medSite;
+      p14.push("À défaut d'accord, le Client peut saisir la juridiction de son domicile. Conformément à l'article L612-1 du code de la consommation, le Client peut recourir gratuitement au médiateur de la consommation — " + med + " — après une réclamation écrite restée sans réponse satisfaisante pendant deux (2) mois.");
+    }
+    articles.push({ title: "Article 14 — Droit applicable et litiges", paras: p14 });
+
+    if (s.conditions.trim()) {
+      articles.push({ title: "Article 15 — Conditions particulières", paras: [s.conditions.trim()], pre: true });
+    }
+
+    var sign = {
+      line: "Fait à " + (s.clientVille || "…………") + ", le " + todayDate() + ", en deux (2) exemplaires originaux.",
+      parties: [
+        { h: "Le Prestataire — Seinely", m: "Bon pour accord" },
+        { h: "Le Client — " + (s.clientNom || "…………"), m: "Bon pour accord" }
+      ]
+    };
+
+    var annex = null;
+    if (!isPro) {
+      annex = {
+        title: "Annexe — Formulaire type de rétractation",
+        lines: [
+          "À l'attention de Seinely, " + (p.adresse || "[adresse du siège — À COMPLÉTER]") + " — contact@seinely.com",
+          "Je vous notifie par la présente ma rétractation du contrat portant sur la prestation suivante : …",
+          "Date de la commande : …",
+          "Nom du consommateur : …",
+          "Adresse du consommateur : …",
+          "Date et signature : …"
+        ]
+      };
+    }
+
+    return { ref: s.numero || peekNumero(), devis: s.devisRef, pre: pre, articles: articles, sign: sign, annex: annex };
+  }
+
+  /* ---------- rendu HTML du document ---------- */
+  function docHtml(doc) {
+    var h = "";
+    h += '<p class="doc-title">CONTRAT DE PRESTATION DE SERVICES</p>';
+    h += '<p class="doc-ref">Référence : ' + esc(doc.ref) + (doc.devis ? ' · Devis : ' + esc(doc.devis) : '') + '</p>';
+
+    doc.pre.forEach(function (b) {
+      if (b.k === "p") {
+        h += '<p' + (b.cls ? ' class="' + b.cls + '"' : '') + '>' + esc(b.v) + '</p>';
+        return;
+      }
+      h += '<div class="client-block">';
+      if (!b.lines.length) h += '<p class="cl-name">Client non renseigné</p>';
+      b.lines.forEach(function (l) {
+        h += '<p' + (l.strong ? ' class="cl-name"' : '') + '>';
+        if (!l.strong) h += '<span class="k">' + esc(l.k) + ' : </span>';
+        h += esc(l.v) + '</p>';
+      });
+      h += '</div>';
+    });
+
+    doc.articles.forEach(function (a) {
+      h += '<section class="art"><h2 class="art-t">' + esc(a.title) + '</h2>';
+      a.paras.forEach(function (p) {
+        h += '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
+      });
+      h += '</section>';
+    });
+
+    h += '<div class="sign"><p>' + esc(doc.sign.line) + '</p><div class="sign-grid">';
+    doc.sign.parties.forEach(function (p) {
+      h += '<div class="sign-box"><p class="sh">' + esc(p.h) + '</p><p class="sm">' + esc(p.m) + '</p><div class="sign-space" aria-hidden="true"></div></div>';
+    });
+    h += '</div></div>';
+
+    if (doc.annex) {
+      h += '<div class="annex"><p class="an-t">' + esc(doc.annex.title) + '</p>';
+      doc.annex.lines.forEach(function (l) { h += '<p>' + esc(l) + '</p>'; });
+      h += '</div>';
+    }
+    return h;
+  }
+
+  /* ---------- rendu texte brut ---------- */
+  function docText(doc, issues) {
+    var L = [];
+    var bad = issues.filter(function (i) { return i.level === "bad"; });
+    if (bad.length) {
+      L.push("AVERTISSEMENT — LE CONTRAT NE DOIT PAS ÊTRE SIGNÉ EN L'ÉTAT");
+      bad.forEach(function (i) { L.push("- " + i.text); });
+      L.push("");
+    }
+    L.push("CONTRAT DE PRESTATION DE SERVICES");
+    L.push("Référence : " + doc.ref + (doc.devis ? " · Devis : " + doc.devis : ""));
+    L.push("");
+    doc.pre.forEach(function (b) {
+      if (b.k === "p") { L.push(b.v); L.push(""); return; }
+      b.lines.forEach(function (l) { L.push((l.strong ? "" : l.k + " : ") + l.v); });
+      L.push("");
+    });
+    doc.articles.forEach(function (a) {
+      L.push(a.title);
+      a.paras.forEach(function (p) { L.push(p); });
+      L.push("");
+    });
+    L.push(doc.sign.line);
+    doc.sign.parties.forEach(function (p) { L.push(""); L.push(p.h); L.push(p.m); L.push("Signature : ______________________"); });
+    L.push("");
+    if (doc.annex) {
+      L.push(doc.annex.title);
+      doc.annex.lines.forEach(function (l) { L.push(l); });
+      L.push("");
+    }
+    L.push("Modèle interne — faire relire par un avocat avant la première signature.");
+    return L.join("\n");
+  }
+
+  /* ---------- KPI ---------- */
+  function renderKpis(s, c) {
+    $("kMise").textContent = money(c.miseFacturee);
+    $("kMiseSub").textContent = c.offerte
+      ? "offerts (" + money(c.miseEnPlace) + " valeur)"
+      : (c.palier === 79
+        ? "montant sur mesure"
+        : (s.chkPage ? "290,00 € de page unique" : "sans page unique") + (c.pages ? " + " + c.pages + " × 100,00 €" : ""));
+
+    $("kMens").textContent = money(c.mensualite);
+    $("kMensSub").textContent = c.remisePct > 0
+      ? "palier " + (PALIER_LABEL[String(c.palier)] || "—") + " moins " + c.remisePct + " %"
+      : "palier " + (PALIER_LABEL[String(c.palier)] || "—");
+
+    $("kDuree").textContent = c.duree === 0 ? "Sans engagement" : c.duree + " mois";
+    $("kDureeSub").textContent = c.duree === 0
+      ? "résiliable à tout moment, préavis " + s.preavis + " mois"
+      : (s.reconduction === "tacite" ? "puis reconduction tacite 12 mois"
+        : s.reconduction === "indeterminee" ? "puis durée indéterminée"
+          : "sans reconduction");
+
+    $("kFin").textContent = c.fin ? frDate(c.fin) : "—";
+    $("kFinSub").textContent = c.fin ? "début + " + c.duree + " mois" : "aucune échéance ferme";
+
+    $("kTotal").textContent = money(c.total);
+    $("kTotalSub").textContent = c.duree === 0
+      ? "mise en place seule"
+      : money(c.miseFacturee) + " + " + c.duree + " × " + money(c.mensualite);
+
+    $("kIndem").textContent = money(c.indemnite);
+    $("kIndemSub").textContent = c.indemniteMois === 0 ? "aucune indemnité" : c.indemniteMois + " mois × mensualité";
+  }
+
+  /* ---------- contrôles affichés ---------- */
+  var ICON = { ok: "✓", warn: "!", bad: "✗" };
+  var SR = { ok: "Conforme : ", warn: "Alerte : ", bad: "Bloquant : " };
+
+  function renderChecks(issues) {
+    var ul = $("checks");
+    ul.innerHTML = issues.map(function (i) {
+      return '<li class="' + i.level + '"><span class="ic" aria-hidden="true">' + ICON[i.level] +
+        '</span><span><span class="sr">' + SR[i.level] + '</span>' + esc(i.text) + '</span></li>';
+    }).join("");
+  }
+
+  function renderBanner(issues) {
+    var b = $("banner");
+    var bad = issues.filter(function (i) { return i.level === "bad"; });
+    if (!bad.length) {
+      if (!b.hidden) { b.hidden = true; b.replaceChildren(); }
+      return;
+    }
+    var html = '<b>Contrat non signable en l\'état.</b> Corrige les points bloquants avant toute signature :' +
+      '<ul>' + bad.map(function (i) { return '<li>' + esc(i.text) + '</li>'; }).join("") + '</ul>';
+    if (b.innerHTML !== html) b.innerHTML = html;
+    b.hidden = false;
+  }
+
+  /* ---------- rendu global ---------- */
+  function render() {
+    var s = read();
+    var p = readP();
+    var c = compute(s);
+    $("wrapSurMesure").hidden = Number(s.palier) !== 79;
+    renderKpis(s, c);
+    var issues = audit(s, c, p);
+    renderChecks(issues);
+    renderBanner(issues);
+    var doc = buildDoc(s, c, p);
+    $("docBody").innerHTML = docHtml(doc);
+    LAST = { s: s, c: c, p: p, issues: issues, doc: doc };
+  }
+  var LAST = null;
+
+  /* ---------- enregistrement local ---------- */
+  function loadAll() {
+    try {
+      var v = JSON.parse(localStorage.getItem(KEY));
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function saveAll(arr) {
+    try { localStorage.setItem(KEY, JSON.stringify(arr)); return true; }
+    catch (e) { S.toast("Stockage plein — supprime un contrat ancien."); return false; }
+  }
+  var currentId = null;
+
+  function saveContract() {
+    var s = read();
+    if (!s.numero) { s.numero = peekNumero(); $("numero").value = s.numero; }
+    if (!s.clientNom) { S.toast("Renseigne au moins le nom du client."); $("clientNom").focus(); return; }
+    var arr = loadAll();
+    var rec = { id: currentId || S.uid(), numero: s.numero, client: s.clientNom, date: new Date().toISOString(), state: s };
+    var idx = arr.findIndex(function (x) { return x.id === rec.id; });
+    if (idx >= 0) arr[idx] = rec; else arr.push(rec);
+    if (!saveAll(arr)) return;
+    currentId = rec.id;
+    bumpNumero(s.numero);
+    renderSavedList();
+    S.toast("Contrat " + s.numero + " enregistré.");
+  }
+
+  function renderSavedList() {
+    var arr = loadAll();
+    var ul = $("savedList");
+    $("savedCount").textContent = arr.length + (arr.length > 1 ? " contrats enregistrés" : " contrat enregistré");
+    $("savedEmpty").hidden = arr.length > 0;
+    ul.innerHTML = arr.map(function (r) {
+      var d = "";
+      try { d = frDate(new Date(r.date)); } catch (e) { d = ""; }
+      return '<li><span class="num">' + esc(r.numero) + '</span>' +
+        '<span class="acts"><button type="button" class="btn ghost sm" data-load="' + esc(r.id) + '">Charger</button>' +
+        '<button type="button" class="btn danger sm" data-del="' + esc(r.id) + '">Supprimer</button></span>' +
+        '<span class="who">' + esc(r.client || "—") + ' · ' + esc(d) + '</span></li>';
+    }).join("");
+  }
+
+  function applyState(st) {
+    if (!st) return;
+    var pick = document.querySelector('input[name="typeClient"][value="' + (st.type === "parti" ? "parti" : "pro") + '"]');
+    if (pick) pick.checked = true;
+    ["clientNom", "clientForme", "clientSiren", "clientAdresse", "clientCP", "clientVille", "clientRep", "clientQualite",
+      "clientEmail", "clientTel", "nbPages", "palier", "prixSurMesure", "devisRef", "dureeMois", "dateDebut",
+      "reconduction", "preavis", "contrepartie", "indemniteMois", "facturation", "acompte", "numero"].forEach(function (id) {
+        if (st[id] !== undefined && st[id] !== null) $(id).value = st[id];
+      });
+    $("chkPage").checked = !!st.chkPage;
+    $("sepa").checked = !!st.sepa;
+    $("conditions").value = st.conditions || "";
+    render();
+  }
+
+  /* ---------- actions ---------- */
+  $("btnPrint").addEventListener("click", function () { window.print(); });
+
+  $("btnTxt").addEventListener("click", function () {
+    if (!LAST) return;
+    var txt = docText(LAST.doc, LAST.issues);
+    S.dl(new Blob([txt], { type: "text/plain;charset=utf-8" }), "contrat-" + (LAST.doc.ref || "sans-numero") + ".txt");
+    S.toast("Fichier .txt téléchargé.");
+  });
+
+  $("btnCopy").addEventListener("click", function () {
+    if (!LAST) return;
+    var txt = docText(LAST.doc, LAST.issues);
+    var done = function () { S.toast("Contrat copié dans le presse-papiers."); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = txt;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand("copy");
+        ta.remove();
+        if (ok) done(); else S.toast("Copie refusée par le navigateur — utilise le .txt.");
+      } catch (e) { S.toast("Copie impossible — utilise le .txt."); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, fallback);
+    } else fallback();
+  });
+
+  $("btnSave").addEventListener("click", saveContract);
+
+  $("btnList").addEventListener("click", function () {
+    renderSavedList();
+    $("dlg").showModal();
+  });
+
+  $("savedList").addEventListener("click", function (e) {
+    var load = e.target.closest("[data-load]");
+    var del = e.target.closest("[data-del]");
+    if (load) {
+      var id = load.getAttribute("data-load");
+      var rec = loadAll().find(function (x) { return x.id === id; });
+      if (rec) {
+        currentId = rec.id;
+        applyState(rec.state);
+        $("dlg").close();
+        S.toast("Contrat " + rec.numero + " chargé.");
+      }
+      return;
+    }
+    if (del) {
+      var did = del.getAttribute("data-del");
+      var arr = loadAll().filter(function (x) { return x.id !== did; });
+      if (saveAll(arr)) {
+        if (currentId === did) currentId = null;
+        renderSavedList();
+        S.toast("Contrat supprimé.");
+      }
+    }
+  });
+
+  $("btnReset").addEventListener("click", function () {
+    /* L'identité du prestataire n'appartient pas au contrat : elle survit à la
+       réinitialisation, sinon il faudrait la ressaisir à chaque client. */
+    var p = readP();
+    $("f").reset();
+    $("prestaAdresse").value = p.adresse;
+    $("prestaNom").value = p.nom;
+    $("medNom").value = p.medNom;
+    $("medAdresse").value = p.medAdresse;
+    $("medSite").value = p.medSite;
+    $("typePro").checked = true;
+    $("dureeMois").value = "12";
+    $("palier").value = "19";
+    $("nbPages").value = "0";
+    $("dateDebut").value = S.today();
+    $("conditions").value = "";
+    $("numero").value = peekNumero();
+    currentId = null;
+    render();
+    S.announce("Formulaire réinitialisé.");
+  });
+
+  $("f").addEventListener("input", render);
+  $("f").addEventListener("change", render);
+  $("f").addEventListener("submit", function (e) { e.preventDefault(); });
+
+  /* ---------- amorçage ---------- */
+  loadP();
+  /* Les champs prestataire sont hors du contrat : ils se mémorisent à part et
+     survivent au rechargement comme au bouton « Réinitialiser ». */
+  ["prestaAdresse", "prestaNom", "medNom", "medAdresse", "medSite"].forEach(function (id) {
+    $(id).addEventListener("input", saveP);
+    $(id).addEventListener("change", saveP);
+  });
+  $("dateDebut").value = S.today();
+  $("numero").value = peekNumero();
+  /* Le compteur et la liste du dialogue doivent refléter le stockage dès le
+     chargement : sans cet appel, la page affiche « 0 contrat enregistré » tant
+     que le dialogue n'a pas été ouvert une première fois. */
+  renderSavedList();
+  render();
+  S.announce("Contrats prêt.");
+});
+</script>
+</body>
+</html>

@@ -550,7 +550,7 @@ function renderPageTasks(p) {
     state.tasks.push({ id: S.uid(), text, done: false, due: $('#newTaskDue').value || '', pageId: p.id });
     save(); renderPageTasks(p);
   };
-  $('#newTask').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addTaskBtn').click(); });
+  $('#newTask').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') $('#addTaskBtn').click(); });
   bindTaskChecks(box);
 }
 
@@ -605,7 +605,7 @@ function renderTasks() {
     state.tasks.push({ id: S.uid(), text, done: false, due: $('#quickDue').value || '', pageId: '' });
     save(); renderTasks(); renderTree();
   };
-  $('#quickTask').addEventListener('keydown', e => { if (e.key === 'Enter') $('#quickAdd').click(); });
+  $('#quickTask').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') $('#quickAdd').click(); });
   bindTaskChecks($('#mainInner'));
 }
 
@@ -613,7 +613,7 @@ function renderTasks() {
 function renderEmpty() { renderHome(); }
 
 function renderHome() {
-  const recent = state.pages.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 6);
+  const recent = state.pages.toSorted((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 6);
   const open = state.tasks.filter(t => !t.done);
   $('#mainInner').innerHTML = `
     <div class="crumb">Espace de travail</div>

@@ -365,7 +365,7 @@ function moveDeal(id, stage) {
 
 /* ---------- contacts ---------- */
 function renderContacts() {
-  const rows = state.contacts.slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const rows = state.contacts.toSorted((a, b) => (a.name || '').localeCompare(b.name || ''));
   $('#contactsWrap').hidden = rows.length === 0;
   $('#contactsEmpty').hidden = rows.length > 0;
   $('#contactsBody').innerHTML = rows.map(c => {
@@ -386,7 +386,7 @@ function renderContacts() {
 /* ---------- dialogues ---------- */
 function fillContactSelect(selected) {
   $('#dContact').innerHTML = '<option value="">— aucun —</option>' +
-    state.contacts.slice().sort((a, b) => a.name.localeCompare(b.name))
+    state.contacts.toSorted((a, b) => a.name.localeCompare(b.name))
       .map(c => `<option value="${c.id}"${c.id === selected ? ' selected' : ''}>${S.esc(c.name)}${c.company ? ' · ' + S.esc(c.company) : ''}</option>`).join('');
 }
 function fillStageSelect(selected) {
@@ -399,7 +399,7 @@ function renderActs() {
   const ul = $('#dActList');
   if (!ul) return;
   ul.innerHTML = draftActs.length
-    ? draftActs.slice().reverse().map((a, i) => `<li>
+    ? draftActs.toReversed().map((a, i) => `<li>
         <span class="t">${S.esc(a.type || 'note')}</span>
         <span>${S.esc(a.text)}</span>
         <span class="d">${S.date(a.date)}</span>
@@ -409,7 +409,7 @@ function renderActs() {
 
 function openDeal(id) {
   editingDeal = id ? state.deals.find(d => d.id === id) : null;
-  draftActs = editingDeal ? JSON.parse(JSON.stringify(editingDeal.activities || [])) : [];
+  draftActs = editingDeal ? structuredClone(editingDeal.activities || []) : [];
   renderActs();
   const d = editingDeal || { title: '', contactId: '', amount: 0, stage: 'new', nextDate: '', action: '', notes: '' };
   $('#dealTitle').textContent = editingDeal ? 'Modifier le lead' : 'Nouveau lead';
@@ -462,6 +462,7 @@ $('#dActAdd').addEventListener('click', () => {
 });
 
 $('#dActText').addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter') { e.preventDefault(); $('#dActAdd').click(); }
 });
 

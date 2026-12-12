@@ -897,7 +897,7 @@ el.again.addEventListener('click', () => {
 el.clearAll.addEventListener('click', () => {
   state.items.forEach(i => URL.revokeObjectURL(i.url));
   state.items = []; state.selected = null; state.processed = []; state.zipBlob = null;
-  el.cards.innerHTML = ''; el.result.style.display = 'none';
+  el.cards.replaceChildren(); el.result.style.display = 'none';
   updateBar(); syncUI();
 });
 
@@ -910,6 +910,7 @@ el.clearAll.addEventListener('click', () => {
 });
 el.mode.addEventListener('change', syncUI);
 document.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && document.activeElement.tagName !== 'INPUT') {
     if (!el.go.disabled) process();
   }

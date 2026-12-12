@@ -685,7 +685,7 @@ $('#diForm').addEventListener('submit', e => {
 $('#btnExportContent').onclick = () => {
   if (!state.items.length) { S.toast('Aucun contenu à exporter'); return; }
   const head = ['titre', 'plateforme', 'date', 'vues', 'likes', 'commentaires', 'partages', 'vues_par_jour', 'engagement_pct'];
-  const rows = state.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const rows = state.items.toSorted((a, b) => (b.date || '').localeCompare(a.date || ''));
   const lines = rows.map(it => [it.title, it.platform, it.date, it.views,
     it.likes || 0, it.comments || 0, it.shares || 0,
     Math.round(velocity(it) * 10) / 10, (engagement(it) * 100).toFixed(1)]

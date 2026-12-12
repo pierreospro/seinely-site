@@ -429,7 +429,7 @@ function blankInvoice() {
 /* ---------- liste ---------- */
 function renderList() {
   const s = settings();
-  const inv = state.invoices.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.number.localeCompare(a.number));
+  const inv = state.invoices.toSorted((a, b) => (b.date || '').localeCompare(a.date || '') || b.number.localeCompare(a.number));
   const t = inv.map(i => ({ i, t: totals(i), st: statusOf(i) }));
   const sum = (f) => t.reduce((a, x) => a + f(x), 0);
   const collectedOf = ({ i, t }) => (i.paid ? t.ttc : Math.min(paidSum(i), t.ttc));
@@ -474,7 +474,7 @@ function show(view) {
 }
 
 function openEditor(inv) {
-  current = JSON.parse(JSON.stringify(inv));
+  current = structuredClone(inv);
   $('#editTitle').textContent = current.number;
   $('#editSub').textContent = current.client.name ? `Pour ${current.client.name}` : 'Complète le client, ajoute les lignes, c\u2019est prêt.';
   $('#btnDelete').hidden = !state.invoices.some(i => i.id === current.id);
@@ -589,7 +589,7 @@ function renderClients() {
   const dl = $('#clientList');
   if (!dl) return;
   dl.innerHTML = state.clients
-    .slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    .toSorted((a, b) => (a.name || '').localeCompare(b.name || ''))
     .map(c => `<option value="${S.esc(c.name)}">${S.esc([c.city, c.email].filter(Boolean).join(' · '))}</option>`)
     .join('');
 }
@@ -609,8 +609,8 @@ function save() {
   collect();
   upsertClient(current.client);
   const i = state.invoices.findIndex(x => x.id === current.id);
-  if (i >= 0) state.invoices[i] = JSON.parse(JSON.stringify(current));
-  else state.invoices.push(JSON.parse(JSON.stringify(current)));
+  if (i >= 0) state.invoices[i] = structuredClone(current);
+  else state.invoices.push(structuredClone(current));
   db.set(state);
   S.toast('Facture enregistrée');
   renderList(); show('list');
@@ -797,7 +797,7 @@ $('#btnPrint').onclick = () => { collect(); renderSheet(current); setTimeout(() 
 
 $('#btnDuplicate').onclick = () => {
   collect();
-  const copy = JSON.parse(JSON.stringify(current));
+  const copy = structuredClone(current);
   copy.id = S.uid(); copy.number = nextNumber(); copy.paid = ''; copy.sent = false;
   copy.date = S.today();
   state.invoices.push(copy); db.set(state); renderList();
@@ -840,7 +840,7 @@ $('#listBody').addEventListener('click', e => {
   if (dup) {
     e.stopPropagation();
     const inv = state.invoices.find(i => i.id === dup.dataset.dup);
-    const copy = JSON.parse(JSON.stringify(inv));
+    const copy = structuredClone(inv);
     copy.id = S.uid(); copy.number = nextNumber(); copy.paid = ''; copy.sent = false; copy.date = S.today();
     state.invoices.push(copy); db.set(state); renderList(); S.toast('Copie créée : ' + copy.number); return;
   }

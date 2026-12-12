@@ -318,7 +318,7 @@ function renderChart() {
   const W = 900, H = 300, padL = 48, padR = 16, padT = 14, padB = 34;
   $('#periodPill').textContent = rangeDays ? `${rangeDays} derniers jours` : 'tout l\u2019historique';
 
-  if (!visible.length) { svg.innerHTML = ''; return; }
+  if (!visible.length) { svg.replaceChildren(); return; }
 
   const allPoints = state.points.filter(inRange);
   if (!allPoints.length) { svg.innerHTML = '<text x="450" y="150" text-anchor="middle">Aucune donnée sur cette période</text>'; return; }
@@ -369,7 +369,7 @@ function renderLegend() {
 }
 
 function renderData() {
-  const rows = state.points.slice().sort((a, b) => b.d.localeCompare(a.d)).slice(0, 800);
+  const rows = state.points.toSorted((a, b) => b.d.localeCompare(a.d)).slice(0, 800);
   $('#dataBody').innerHTML = rows.map(p => {
     const m = state.metrics.find(x => x.id === p.m);
     return `<tr><td>${S.date(p.d)}</td><td>${S.esc(m ? m.name : '—')}</td>

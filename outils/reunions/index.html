@@ -283,7 +283,7 @@ let searchTerm = '';
 let onlyOpenActions = false;
 
 function renderList() {
-  const all = state.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const all = state.meetings.toSorted((a, b) => (b.date || '').localeCompare(a.date || ''));
   const q = searchTerm.trim().toLowerCase();
   let list = all;
   if (q) {

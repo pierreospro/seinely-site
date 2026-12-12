@@ -978,7 +978,7 @@ function exportCsv() {
   const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const head = ['date', 'libelle', 'categorie', 'moyen', 'montant'];
   const lines = [head.join(';')].concat(
-    [...state.tx].sort((a, b) => a.date.localeCompare(b.date)).map(t =>
+    state.tx.toSorted((a, b) => a.date.localeCompare(b.date)).map(t =>
       [t.date, t.label, t.cat, t.method, String(t.amount.toFixed(2)).replace('.', ',')].map(q).join(';')
     )
   );
@@ -1081,11 +1081,12 @@ function wire() {
   $('#catNo').addEventListener('click', () => $('#catDlg').close());
   $('#catYes').addEventListener('click', commitCatRename);
   $('#catName').addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { e.preventDefault(); commitCatRename(); }
   });
 
   $('#addCat').addEventListener('click', addCategory);
-  $('#newCat').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } });
+  $('#newCat').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); addCategory(); } });
 
   $('#catList').addEventListener('click', e => {
     const ren = e.target.closest('[data-rename]');
