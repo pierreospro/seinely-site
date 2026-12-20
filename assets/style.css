@@ -684,3 +684,17 @@ body::after{
   .foot__bottom{flex-direction:column;gap:8px}
   .hero h1{font-size:2.35rem}
 }
+
+/* ---- Prix publics : prix fondateur et prix normal ---------------------- */
+.price__flag{display:inline-block;margin:12px 0 0;padding:3px 7px;border:1px solid var(--pine);
+  font-family:var(--mono);font-size:9.5px;line-height:1.3;letter-spacing:.12em;text-transform:uppercase;color:var(--pine)}
+.price__was{margin-left:.5em;font-size:.4em;color:var(--muted);letter-spacing:0;
+  text-decoration:line-through;text-decoration-thickness:1px}
+/* Lignes tarifaires à deux colonnes (à la carte) */
+.row--price{grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:baseline}
+.row--price>span{font-size:1rem;line-height:1.5}
+.row--price p{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){
+  .row--price{grid-template-columns:minmax(0,1fr);gap:4px}
+  .row--price p{text-align:left}
+}
