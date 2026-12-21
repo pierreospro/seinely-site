@@ -257,7 +257,7 @@
           <input type="checkbox" id="chkFondateur">
           <label for="chkFondateur">Tarif fondateur</label>
         </div>
-        <p class="fhint" id="fondaHint">Mise en place réduite : Présence 290 €, Croissance 490 €, Premium 590 €.</p>
+        <p class="fhint" id="fondaHint">Mise en place réduite : Présence 290 €, Croissance 490 €, Premium 590 € — offre de lancement jusqu'au 31 janvier 2027.</p>
         <div class="field">
           <label for="devisRef">Référence du devis</label>
           <input type="text" id="devisRef" placeholder="DEV-2026-014">
@@ -664,6 +664,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (c.fonda) {
       out.push({ level: "ok", text: "Tarif fondateur appliqué : mise en place à " + money(c.miseEnPlace) + " au lieu de " + money(c.setup) + "." });
+      if (s.dateDebut && String(s.dateDebut) > "2027-01-31") {
+        out.push({ level: "warn", text: "Contrat daté après le 31 janvier 2027 : l'offre de lancement est fermée à cette date, le tarif fondateur ne devrait plus s'appliquer." });
+      }
     }
 
     if (!out.some(function (i) { return i.level !== "ok"; })) {
@@ -737,7 +740,7 @@ document.addEventListener("DOMContentLoaded", function () {
        sera facturé, et le tarif fondateur est une réduction de mise en place. */
     var p3 = ["Mise en place : " + money(c.miseEnPlace) + ". Abonnement : " + money(c.mensualite) + " par mois."];
     if (c.fonda) {
-      p3.push("Tarif fondateur : la mise en place est ramenée à " + money(c.miseEnPlace) + " au lieu de " + money(c.setup) + ", sans contrepartie de durée.");
+      p3.push("Tarif fondateur : la mise en place est ramenée à " + money(c.miseEnPlace) + " au lieu de " + money(c.setup) + ", sans contrepartie de durée. Offre de lancement valable jusqu'au 31 janvier 2027.");
     }
     p3.push("Les prix sont nets : TVA non applicable, article 293 B du CGI (franchise en base). Aucun frais supplémentaire ne peut être facturé sans un devis préalable accepté par écrit par le Client.");
     articles.push({ title: "Article 3 — Prix", paras: p3 });

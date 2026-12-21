@@ -25,7 +25,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = "22541144cce4";
+const VERSION = "1c0aeaafec79";
 const PRECACHE = [
   "/",
   "/offline.html",
