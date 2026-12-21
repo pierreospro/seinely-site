@@ -418,6 +418,8 @@ html[lang="en"] .hero h1{max-width:11ch}
 .state__row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
 .state__row dt{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
 .state__row dd{margin:0;font-family:var(--serif);font-size:20px;line-height:1}
+.state__row s{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px;
+  font-size:.78em;margin-left:.4em;letter-spacing:0}
 .state__note{margin-top:16px;font-size:.82rem;line-height:1.5;color:var(--muted);max-width:30ch}
 
 /* river motif */
