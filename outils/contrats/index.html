@@ -155,7 +155,7 @@
   <div class="head">
     <div style="flex:1 1 260px">
       <h1 class="page-title">Contrats</h1>
-      <p class="page-sub">Le contrat se construit à droite, à chaque frappe. Durée, contrepartie, résiliation : les points juridiques sensibles sont signalés au passage.</p>
+      <p class="page-sub">Le contrat se construit à droite, à chaque frappe. Prix, durée, résiliation : les points juridiques sensibles sont signalés au passage.</p>
     </div>
     <div class="toolbar">
       <button type="button" class="btn ghost" id="btnPrint">Imprimer / PDF</button>
@@ -245,28 +245,19 @@
 
       <div class="fgroup">
         <h2>Offre</h2>
-        <div class="chkline">
-          <input type="checkbox" id="chkPage" checked>
-          <label for="chkPage">Page unique — 290 euros</label>
-        </div>
         <div class="field">
-          <label for="nbPages">Pages supplémentaires (100 euros par page)</label>
-          <input type="number" id="nbPages" min="0" step="1" value="0">
-        </div>
-        <div class="field">
-          <label for="palier">Abonnement mensuel</label>
+          <label for="palier">Formule</label>
           <select id="palier">
-            <option value="19" selected>Socle — 19 euros / mois</option>
-            <option value="29">Avis clients — 29 euros / mois</option>
-            <option value="39">Outil métier — 39 euros / mois</option>
-            <option value="79">Sur mesure — 79 euros / mois</option>
+            <option value="presence" selected>Présence — 490 € + 29 €/mois</option>
+            <option value="croissance">Croissance — 790 € + 59 €/mois</option>
+            <option value="premium">Premium — 990 € + 99 €/mois</option>
           </select>
         </div>
-        <div class="field" id="wrapSurMesure" hidden>
-          <label for="prixSurMesure">Mise en place sur mesure (euros)</label>
-          <input type="number" id="prixSurMesure" min="0" step="10" value="0" placeholder="0">
-          <p class="fhint">Remplace le calcul 290 + 100 × pages pour ce palier.</p>
+        <div class="chkline">
+          <input type="checkbox" id="chkFondateur">
+          <label for="chkFondateur">Tarif fondateur</label>
         </div>
+        <p class="fhint" id="fondaHint">Mise en place réduite : Présence 290 €, Croissance 490 €, Premium 590 €.</p>
         <div class="field">
           <label for="devisRef">Référence du devis</label>
           <input type="text" id="devisRef" placeholder="DEV-2026-014">
@@ -278,11 +269,11 @@
         <div class="field">
           <label for="dureeMois">Durée d'engagement</label>
           <select id="dureeMois">
-            <option value="0">Sans engagement</option>
+            <option value="0" selected>Sans engagement</option>
             <option value="3">3 mois</option>
             <option value="6">6 mois</option>
             <option value="9">9 mois</option>
-            <option value="12" selected>12 mois</option>
+            <option value="12">12 mois</option>
             <option value="18">18 mois</option>
             <option value="24">24 mois</option>
           </select>
@@ -295,8 +286,8 @@
           <div class="field">
             <label for="preavis">Préavis</label>
             <select id="preavis">
-              <option value="1">1 mois</option>
-              <option value="2" selected>2 mois</option>
+              <option value="1" selected>1 mois</option>
+              <option value="2">2 mois</option>
               <option value="3">3 mois</option>
             </select>
           </div>
@@ -305,29 +296,21 @@
           <label for="reconduction">Fin de période</label>
           <select id="reconduction">
             <option value="aucune">Aucune reconduction</option>
-            <option value="tacite" selected>Reconduction tacite 12 mois</option>
-            <option value="indeterminee">Durée indéterminée ensuite</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="contrepartie">Contrepartie de l'engagement</label>
-          <select id="contrepartie">
-            <option value="aucune" selected>Aucune</option>
-            <option value="remise10">Remise de 10 pour cent</option>
-            <option value="remise20">Remise de 20 pour cent</option>
-            <option value="installation">Installation offerte</option>
+            <option value="tacite">Reconduction tacite 12 mois</option>
+            <option value="indeterminee" selected>Durée indéterminée ensuite</option>
           </select>
         </div>
         <div class="field">
           <label for="indemniteMois">Indemnité de résiliation (mois d'abonnement)</label>
           <select id="indemniteMois">
-            <option value="0">Aucune</option>
+            <option value="0" selected>Aucune</option>
             <option value="1">1 mois</option>
             <option value="2">2 mois</option>
-            <option value="3" selected>3 mois</option>
+            <option value="3">3 mois</option>
             <option value="4">4 mois</option>
             <option value="6">6 mois</option>
           </select>
+          <p class="fhint">Sans engagement, l'indemnité n'a pas d'objet : laisser à « Aucune ».</p>
         </div>
       </div>
 
@@ -341,12 +324,13 @@
           </select>
         </div>
         <div class="field">
-          <label for="acompte">Acompte à la commande</label>
+          <label for="acompte">Acompte à la signature</label>
           <select id="acompte">
-            <option value="0" selected>Aucun</option>
+            <option value="0">Aucun</option>
             <option value="30">30 pour cent</option>
-            <option value="50">50 pour cent</option>
+            <option value="50" selected>50 pour cent</option>
           </select>
+          <p class="fhint">Grille Seinely : 50 % à la signature, solde à la mise en ligne.</p>
         </div>
         <div class="chkline">
           <input type="checkbox" id="sepa">
@@ -410,7 +394,7 @@
         <div><div class="k">Mensualité</div><div class="v pos" id="kMens">—</div><div class="sub" id="kMensSub"></div></div>
         <div><div class="k">Durée</div><div class="v" id="kDuree">—</div><div class="sub" id="kDureeSub"></div></div>
         <div><div class="k">Fin de période</div><div class="v" id="kFin">—</div><div class="sub" id="kFinSub"></div></div>
-        <div><div class="k">Total engagé</div><div class="v" id="kTotal">—</div><div class="sub" id="kTotalSub"></div></div>
+        <div><div class="k">Coût première année</div><div class="v" id="kTotal">—</div><div class="sub" id="kTotalSub"></div></div>
         <div><div class="k">Indemnité max.</div><div class="v" id="kIndem">—</div><div class="sub" id="kIndemSub"></div></div>
       </div>
 
@@ -532,16 +516,13 @@ document.addEventListener("DOMContentLoaded", function () {
       clientQualite: val("clientQualite"),
       clientEmail: val("clientEmail"),
       clientTel: val("clientTel"),
-      chkPage: $("chkPage").checked,
-      nbPages: val("nbPages") || "0",
-      palier: val("palier") || "19",
-      prixSurMesure: val("prixSurMesure"),
+      chkFondateur: $("chkFondateur").checked,
+      palier: val("palier") || "presence",
       devisRef: val("devisRef"),
       dureeMois: val("dureeMois"),
       dateDebut: val("dateDebut"),
       reconduction: val("reconduction"),
       preavis: val("preavis"),
-      contrepartie: val("contrepartie"),
       indemniteMois: val("indemniteMois"),
       facturation: val("facturation"),
       sepa: $("sepa").checked,
@@ -577,27 +558,41 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   /* ---------- calcul ---------- */
-  var PALIER_LABEL = { "19": "socle", "29": "avis clients", "39": "outil métier", "79": "sur mesure" };
+  /* Grille Seinely décidée le 20/12 — pierreos.
+     Tarif fondateur = mise en place réduite (290 / 490 / 590), jamais une
+     installation offerte : cette option n'existe plus dans le formulaire et le
+     calcul ne peut plus produire un 0 € de mise en place. */
+  var PRIX = {
+    presence:   { nom: "Présence",   setup: 490, mois: 29, fonda: 290 },
+    croissance: { nom: "Croissance", setup: 790, mois: 59, fonda: 490 },
+    premium:    { nom: "Premium",    setup: 990, mois: 99, fonda: 590 }
+  };
+  /* Décision pierreos du 21/12/2026 : les pages du site et la version anglaise
+     sont comprises dans chaque formule. Ne jamais réintroduire de tarification
+     à la page, ni de supplément pour la version anglaise. */
+  var PAGES_INCLUSES = "toutes les pages du site (accueil, carte, galerie, événements, privatisation, contact) et la version anglaise, sans supplément";
+  var INCLUS = {
+    presence: "le site en ligne avec " + PAGES_INCLUSES + ", la fiche Google tenue à jour et le référencement local",
+    croissance: "le site en ligne avec " + PAGES_INCLUSES + ", la fiche Google tenue à jour, le référencement local et la carte Wallet de fidélité",
+    premium: "le site en ligne avec " + PAGES_INCLUSES + ", la fiche Google tenue à jour, le référencement local, la carte Wallet de fidélité, les notifications et les campagnes ciblées"
+  };
 
   function compute(s) {
-    var pages = Math.max(0, Math.round(Number(s.nbPages) || 0));
-    var palier = Number(s.palier) || 19;
-    var base = (s.chkPage ? 290 : 0) + 100 * pages;
-    var surMesure = Math.max(0, Number(s.prixSurMesure) || 0);
-    var miseEnPlace = palier === 79 ? surMesure : base;
-    var remisePct = s.contrepartie === "remise10" ? 10 : (s.contrepartie === "remise20" ? 20 : 0);
-    var mensualite = round2(palier * (1 - remisePct / 100));
-    var offerte = s.contrepartie === "installation";
-    var miseFacturee = offerte ? 0 : miseEnPlace;
+    var key = PRIX[s.palier] ? s.palier : "presence";
+    var ref = PRIX[key];
+    var fonda = !!s.chkFondateur;
+    var miseEnPlace = fonda ? ref.fonda : ref.setup;
+    var mensualite = ref.mois;
     var duree = Math.max(0, Math.round(Number(s.dureeMois) || 0));
     var indemniteMois = Math.max(0, Math.round(Number(s.indemniteMois) || 0));
-    var total = round2(miseFacturee + mensualite * duree);
+    /* Sans engagement, le total utile est le coût de la première année ;
+       avec engagement, c'est le montant réellement dû sur la période ferme. */
+    var total = round2(miseEnPlace + mensualite * (duree > 0 ? duree : 12));
     var fin = duree > 0 ? addMonths(s.dateDebut, duree) : null;
     var debut = parseISO(s.dateDebut);
     return {
-      pages: pages, palier: palier, base: base, surMesure: surMesure,
-      miseEnPlace: miseEnPlace, miseFacturee: miseFacturee,
-      remisePct: remisePct, mensualite: mensualite, offerte: offerte,
+      palier: key, nom: ref.nom, setup: ref.setup, fondaSetup: ref.fonda,
+      fonda: fonda, miseEnPlace: miseEnPlace, mensualite: mensualite,
       duree: duree, indemniteMois: indemniteMois, total: total,
       fin: fin, debut: debut,
       indemnite: round2(mensualite * indemniteMois)
@@ -623,10 +618,8 @@ document.addEventListener("DOMContentLoaded", function () {
       out.push({ level: "warn", text: "Engagement d'un consommateur : vérifier la contrepartie et le droit de rétractation." });
     }
 
-    if (c.duree > 0 && s.contrepartie === "aucune") {
-      out.push({ level: "warn", text: "Une clause pénale sans contrepartie est facilement réduite par le juge — article 1231-5 du code civil." });
-    } else if (c.duree > 0) {
-      out.push({ level: "ok", text: "Contrepartie identifiée à l'engagement : " + contrepartieLabel(s.contrepartie) + "." });
+    if (c.duree > 0) {
+      out.push({ level: "warn", text: "Engagement ferme de " + c.duree + " mois : veiller à la contrepartie écrite et à la relecture avant signature." });
     }
 
     if (c.indemniteMois > 6) {
@@ -661,16 +654,16 @@ document.addEventListener("DOMContentLoaded", function () {
       out.push({ level: "warn", text: "Nom de l'exploitant non renseigné : le contrat doit être signé par une personne identifiée." });
     }
 
-    if (c.palier === 79 && c.surMesure <= 0) {
-      out.push({ level: "bad", text: "Prestation sur mesure sans montant : le contrat afficherait une mise en place à 0,00 €. Renseigne le forfait convenu." });
-    }
-
     if (c.duree === 0 && c.indemniteMois > 0) {
       out.push({ level: "bad", text: "Indemnité de " + c.indemniteMois + " mois alors que le contrat est sans engagement : l'article 6 renvoie à une période ferme qui n'existe pas." });
     }
 
-    if (c.duree === 0 && c.remisePct > 0) {
-      out.push({ level: "warn", text: "Remise de " + c.remisePct + " pour cent sans engagement : la contrepartie annoncée à l'article 3 disparaît, la remise devient gratuite." });
+    if (c.duree === 0) {
+      out.push({ level: "ok", text: "Abonnement sans engagement, préavis de " + s.preavis + " mois — conforme à la grille Seinely." });
+    }
+
+    if (c.fonda) {
+      out.push({ level: "ok", text: "Tarif fondateur appliqué : mise en place à " + money(c.miseEnPlace) + " au lieu de " + money(c.setup) + "." });
     }
 
     if (!out.some(function (i) { return i.level !== "ok"; })) {
@@ -679,11 +672,8 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
-  function contrepartieLabel(v) {
-    if (v === "remise10") return "remise de 10 pour cent";
-    if (v === "remise20") return "remise de 20 pour cent";
-    if (v === "installation") return "frais de mise en place offerts";
-    return "aucune";
+  function description(s, c) {
+    return "formule " + c.nom + " — " + INCLUS[c.palier];
   }
 
   /* ---------- construction du document ---------- */
@@ -711,15 +701,6 @@ document.addEventListener("DOMContentLoaded", function () {
     return L;
   }
 
-  function description(s, c) {
-    var parts = [];
-    if (s.chkPage) parts.push("création d'une page unique");
-    if (c.pages > 0) parts.push("création de " + c.pages + " page" + (c.pages > 1 ? "s" : "") + " supplémentaire" + (c.pages > 1 ? "s" : ""));
-    if (c.palier === 79) parts.push("prestation sur mesure");
-    else parts.push("abonnement « " + (PALIER_LABEL[String(c.palier)] || "socle") + " »");
-    return parts.join(", ");
-  }
-
   function buildDoc(s, c, p) {
     var isPro = s.type !== "parti";
     var debutTxt = c.debut ? frDate(c.debut) : (s.dateDebut || "…………");
@@ -739,7 +720,7 @@ document.addEventListener("DOMContentLoaded", function () {
     articles.push({
       title: "Article 1 — Objet",
       paras: [
-        "Le Prestataire réalise pour le Client la prestation suivante : " + description(s, c) + ". La prestation comprend la conception, l'intégration, la mise en ligne et les prestations récurrentes décrites à l'article 5. Toute prestation non expressément listée au présent article fait l'objet d'un devis distinct, accepté par écrit par le Client avant exécution."
+        "Le Prestataire réalise pour le Client la prestation suivante : " + description(s, c) + ". La prestation comprend la conception, l'intégration, la mise en ligne et les prestations récurrentes décrites au présent article. Toute prestation non expressément listée au présent article fait l'objet d'un devis distinct, accepté par écrit par le Client avant exécution."
       ]
     });
 
@@ -752,23 +733,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     /* Article 3 */
-    /* Article 3 — le prix affiché est celui qui sera facturé : quand
-       l'installation est offerte, on n'annonce pas 290 € puis « offerts ». */
-    var p3 = [];
-    if (c.offerte && c.miseEnPlace > 0) {
-      p3.push("Mise en place : offerte (valeur " + money(c.miseEnPlace) + "). Abonnement : " + money(c.mensualite) + " par mois.");
-    } else {
-      p3.push("Mise en place : " + money(c.miseFacturee) + ". Abonnement : " + money(c.mensualite) + " par mois.");
-    }
-    if (c.remisePct > 0 && c.duree > 0) {
-      p3.push("Une remise de " + c.remisePct + " pour cent est consentie en contrepartie de la durée d'engagement prévue à l'article 5.");
-    } else if (c.remisePct > 0) {
-      p3.push("Une remise de " + c.remisePct + " pour cent est appliquée au tarif mensuel.");
-    }
-    if (c.offerte && c.miseEnPlace > 0) {
-      p3.push(c.duree > 0
-        ? "Les frais de mise en place sont offerts en contrepartie de la durée d'engagement prévue à l'article 5."
-        : "Les frais de mise en place sont offerts, sans contrepartie de durée.");
+    /* Article 3 — plus d'installation offerte : le prix affiché est celui qui
+       sera facturé, et le tarif fondateur est une réduction de mise en place. */
+    var p3 = ["Mise en place : " + money(c.miseEnPlace) + ". Abonnement : " + money(c.mensualite) + " par mois."];
+    if (c.fonda) {
+      p3.push("Tarif fondateur : la mise en place est ramenée à " + money(c.miseEnPlace) + " au lieu de " + money(c.setup) + ", sans contrepartie de durée.");
     }
     p3.push("Les prix sont nets : TVA non applicable, article 293 B du CGI (franchise en base). Aucun frais supplémentaire ne peut être facturé sans un devis préalable accepté par écrit par le Client.");
     articles.push({ title: "Article 3 — Prix", paras: p3 });
@@ -776,7 +745,7 @@ document.addEventListener("DOMContentLoaded", function () {
     /* Article 4 */
     var p4 = [];
     var ac = Number(s.acompte) || 0;
-    if (ac > 0) p4.push("Un acompte de " + ac + " pour cent est dû à la commande, le solde à la mise en ligne.");
+    if (ac > 0) p4.push("Un acompte de " + ac + " pour cent est dû à la signature, le solde à la mise en ligne.");
     else p4.push("La mise en place est payable à la mise en ligne.");
     p4.push("L'abonnement est payable " + (s.facturation === "annuelle" ? "annuellement d'avance" : "mensuellement à échéance") + ", " + (s.sepa ? "par prélèvement SEPA" : "par virement") + ", à réception de facture.");
     p4.push(isPro
@@ -824,7 +793,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     articles.push({
       title: "Article 7 — Obligations du Prestataire",
-      paras: ["Le Prestataire est tenu à une obligation de résultat pour la livraison des pages commandées et à une obligation de moyens pour les prestations de conseil, d'optimisation et de référencement. Il met en œuvre les moyens raisonnables pour maintenir le site en ligne et réalise des sauvegardes régulières. Le Prestataire ne garantit aucun positionnement dans les moteurs de recherche : le référencement local dépend de facteurs extérieurs, notamment la concurrence, les évolutions des algorithmes et les avis clients. L'hébergement est assuré par un prestataire tiers dont les engagements de disponibilité ne sont pas transférables au Client ; une indisponibilité imputable à cet hébergeur ne constitue pas un manquement du Prestataire."]
+      paras: ["Le Prestataire est tenu à une obligation de résultat pour la livraison des pages du site et à une obligation de moyens pour les prestations de conseil, d'optimisation et de référencement. Il met en œuvre les moyens raisonnables pour maintenir le site en ligne et réalise des sauvegardes régulières. Le Prestataire ne garantit aucun positionnement dans les moteurs de recherche : le référencement local dépend de facteurs extérieurs, notamment la concurrence, les évolutions des algorithmes et les avis clients. L'hébergement est assuré par un prestataire tiers dont les engagements de disponibilité ne sont pas transférables au Client ; une indisponibilité imputable à cet hébergeur ne constitue pas un manquement du Prestataire."]
     });
 
     articles.push({
@@ -853,8 +822,8 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     articles.push({
-      title: "Article 13 — Évolution du prix",
-      paras: ["Le prix de l'abonnement peut être révisé une fois par an au plus. Toute révision est notifiée par écrit au moins deux (2) mois avant son entrée en vigueur. Pour le Client consommateur, une hausse notifiée lui ouvre le droit de résilier le contrat sans frais avant son entrée en vigueur."]
+      title: "Article 13 — Prix bloqués",
+      paras: ["Les prix de la mise en place et de l'abonnement sont bloqués pendant toute la durée du contrat, y compris lors des reconductions. Ils ne peuvent être révisés ni indexés ; toute évolution tarifaire suppose la conclusion d'un nouveau contrat, signé par les deux parties."]
     });
 
     var p14 = ["Le contrat est soumis au droit français. Les parties recherchent une solution amiable avant toute action contentieuse."];
@@ -977,17 +946,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   /* ---------- KPI ---------- */
   function renderKpis(s, c) {
-    $("kMise").textContent = money(c.miseFacturee);
-    $("kMiseSub").textContent = c.offerte
-      ? "offerts (" + money(c.miseEnPlace) + " valeur)"
-      : (c.palier === 79
-        ? "montant sur mesure"
-        : (s.chkPage ? "290,00 € de page unique" : "sans page unique") + (c.pages ? " + " + c.pages + " × 100,00 €" : ""));
+    $("kMise").textContent = money(c.miseEnPlace);
+    $("kMiseSub").textContent = c.fonda
+      ? "tarif fondateur (au lieu de " + money(c.setup) + ")"
+      : "tarif standard";
 
     $("kMens").textContent = money(c.mensualite);
-    $("kMensSub").textContent = c.remisePct > 0
-      ? "palier " + (PALIER_LABEL[String(c.palier)] || "—") + " moins " + c.remisePct + " %"
-      : "palier " + (PALIER_LABEL[String(c.palier)] || "—");
+    $("kMensSub").textContent = "formule " + c.nom;
 
     $("kDuree").textContent = c.duree === 0 ? "Sans engagement" : c.duree + " mois";
     $("kDureeSub").textContent = c.duree === 0
@@ -1001,8 +966,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     $("kTotal").textContent = money(c.total);
     $("kTotalSub").textContent = c.duree === 0
-      ? "mise en place seule"
-      : money(c.miseFacturee) + " + " + c.duree + " × " + money(c.mensualite);
+      ? "mise en place + 12 mois"
+      : money(c.miseEnPlace) + " + " + c.duree + " × " + money(c.mensualite);
 
     $("kIndem").textContent = money(c.indemnite);
     $("kIndemSub").textContent = c.indemniteMois === 0 ? "aucune indemnité" : c.indemniteMois + " mois × mensualité";
@@ -1038,7 +1003,6 @@ document.addEventListener("DOMContentLoaded", function () {
     var s = read();
     var p = readP();
     var c = compute(s);
-    $("wrapSurMesure").hidden = Number(s.palier) !== 79;
     renderKpis(s, c);
     var issues = audit(s, c, p);
     renderChecks(issues);
@@ -1097,11 +1061,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var pick = document.querySelector('input[name="typeClient"][value="' + (st.type === "parti" ? "parti" : "pro") + '"]');
     if (pick) pick.checked = true;
     ["clientNom", "clientForme", "clientSiren", "clientAdresse", "clientCP", "clientVille", "clientRep", "clientQualite",
-      "clientEmail", "clientTel", "nbPages", "palier", "prixSurMesure", "devisRef", "dureeMois", "dateDebut",
-      "reconduction", "preavis", "contrepartie", "indemniteMois", "facturation", "acompte", "numero"].forEach(function (id) {
+      "clientEmail", "clientTel", "palier", "devisRef", "dureeMois", "dateDebut",
+      "reconduction", "preavis", "indemniteMois", "facturation", "acompte", "numero"].forEach(function (id) {
         if (st[id] !== undefined && st[id] !== null) $(id).value = st[id];
       });
-    $("chkPage").checked = !!st.chkPage;
+    $("chkFondateur").checked = !!st.chkFondateur;
     $("sepa").checked = !!st.sepa;
     $("conditions").value = st.conditions || "";
     render();
@@ -1183,9 +1147,13 @@ document.addEventListener("DOMContentLoaded", function () {
     $("medAdresse").value = p.medAdresse;
     $("medSite").value = p.medSite;
     $("typePro").checked = true;
-    $("dureeMois").value = "12";
-    $("palier").value = "19";
-    $("nbPages").value = "0";
+    $("dureeMois").value = "0";
+    $("preavis").value = "1";
+    $("reconduction").value = "indeterminee";
+    $("indemniteMois").value = "0";
+    $("acompte").value = "50";
+    $("palier").value = "presence";
+    $("chkFondateur").checked = false;
     $("dateDebut").value = S.today();
     $("conditions").value = "";
     $("numero").value = peekNumero();
