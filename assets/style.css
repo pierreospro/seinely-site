@@ -700,3 +700,8 @@ body::after{
   .row--price{grid-template-columns:minmax(0,1fr);gap:4px}
   .row--price p{text-align:left}
 }
+
+/* Badge NVIDIA Inception (barre du haut) */
+.badge-inception{display:flex;align-items:center;flex:none}
+.badge-inception img{height:38px;width:auto;display:block}
+@media (max-width:720px){.badge-inception img{height:28px}}
