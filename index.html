@@ -67,6 +67,8 @@ img,svg{display:block;max-width:100%}
   border-bottom:1px solid var(--ligne);
 }
 .barre-interieur{display:flex;align-items:center;gap:28px;min-height:68px}
+.badge-inception{display:flex;align-items:center;flex:none}
+.badge-inception img{height:40px;width:auto;display:block}
 .marque{
   font-family:var(--font-affichage);font-weight:700;font-size:1.55rem;
   letter-spacing:-.01em;text-decoration:none;display:flex;align-items:baseline;gap:2px;
@@ -112,6 +114,7 @@ img,svg{display:block;max-width:100%}
   .barre .btn{display:none}
   .burger{display:flex}
   .marque small{display:none}
+  .badge-inception img{height:30px}
 }
 
 /* ---------- Hero ---------- */
@@ -506,6 +509,7 @@ footer{margin-top:92px;border-top:1px solid var(--ligne);padding:44px 0 40px}
 <header class="barre">
   <div class="conteneur barre-interieur">
     <a class="marque" href="#haut" aria-label="Seinely, retour en haut de page">Seinely<span class="point">.</span><small>Rouen</small></a>
+    <a class="badge-inception" href="https://www.nvidia.com/en-us/startups/" target="_blank" rel="noopener" aria-label="Seinely, membre du programme NVIDIA Inception"><img src="/assets/nvidia-inception-badge.svg" alt="Membre du programme NVIDIA Inception" width="93" height="40"></a>
     <nav class="nav" id="nav-principale" aria-label="Navigation principale">
       <a href="#produits">Produits</a>
       <a href="#comparaison">Comparaison</a>
